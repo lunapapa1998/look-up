@@ -114,6 +114,27 @@ class LocationNotifier extends AsyncNotifier<ObservationLocation> {
       () => ref.read(locationServiceProvider).currentLocation(),
     );
   }
+
+  /// Shows [region] everywhere: score, map, courses.
+  void moveToRegion(RegionSummary region) {
+    ref.read(selectedRegionProvider.notifier).state = null;
+    state = AsyncData(
+      ObservationLocation(
+        lat: region.center.lat,
+        lng: region.center.lng,
+        placeName: region.label.split(' ').last,
+        isFallback: false,
+      ),
+    );
+  }
+
+  /// Uses the phone's position, asking for permission if needed. Throws
+  /// [LocationUnavailableException] when it cannot be read.
+  Future<void> moveToDevice() async {
+    final location = await ref.read(locationServiceProvider).deviceLocation();
+    ref.read(selectedRegionProvider.notifier).state = null;
+    state = AsyncData(location);
+  }
 }
 
 final locationProvider =

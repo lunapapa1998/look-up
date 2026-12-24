@@ -84,7 +84,7 @@ void main() {
     }
     expect(find.text('오늘의 관찰 여정'), findsOneWidget);
     // Region and detail lines render through keepAll (U+2060 inside words).
-    expect(find.text(keepAll('강화 · 낮 새 관찰')), findsOneWidget);
+    expect(find.text(keepAll('강화·서해안 · 낮 새 관찰')), findsOneWidget);
     expect(find.text(keepAll('매우 쾌적 (Prime) · 88점')), findsOneWidget);
     expect(find.text(keepAll('참고 지표 · 다음 관찰 시간 14:00')), findsOneWidget);
     expect(find.text(keepAll('강화도 동막갯벌')), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     expect(detailText.data!.replaceAll(kWordJoiner, ''), detail);
     expect(detailText.semanticsLabel, detail);
 
-    const region = '강화 · 낮 새 관찰';
+    const region = '강화·서해안 · 낮 새 관찰';
     final regionText = tester.widget<Text>(find.text(keepAll(region)));
     expect(regionText.data, contains(kWordJoiner));
     expect(regionText.semanticsLabel, region);
@@ -121,7 +121,7 @@ void main() {
           c.read(obsModeProvider.notifier).setManual(ObsMode.night),
     );
 
-    expect(find.text(keepAll('강화 · 밤 별 관찰')), findsOneWidget);
+    expect(find.text(keepAll('강화·서해안 · 밤 별 관찰')), findsOneWidget);
     expect(find.text(keepAll('천체관측 최적 (Prime) · 92점')), findsOneWidget);
     expect(find.text(keepAll('참고 지표 · 다음 관찰 시간 21:40')), findsOneWidget);
     expect(find.text(keepAll('영월 별마로')), findsOneWidget);

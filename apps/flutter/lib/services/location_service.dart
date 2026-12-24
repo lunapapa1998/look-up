@@ -13,8 +13,8 @@ class LocationUnavailableException implements Exception {
   String toString() => 'LocationUnavailableException: $message';
 }
 
-/// Resolved observation location, either from device GPS + reverse geocoding
-/// or the fixed fallback coordinates when location is unavailable/denied.
+/// Where the app is looking: the default region, one the user picked, or the
+/// device's GPS position. It never leaves the phone.
 class ObservationLocation {
   const ObservationLocation({
     required this.lat,
@@ -38,25 +38,6 @@ abstract class LocationService {
   /// The device's real GPS position, resolved on explicit user intent (e.g.
   /// tapping "내 위치"). Throws [LocationUnavailableException] when unavailable.
   Future<ObservationLocation> deviceLocation();
-}
-
-/// Assembles a short display place name from raw placemark fields
-/// (administrativeArea, locality, subLocality, in that order), dropping
-/// null/empty entries, deduping case/whitespace-insensitive duplicates
-/// (keeping the first occurrence), and capping the result at 2 elements.
-String? assemblePlaceName(List<String?> rawParts) {
-  final seen = <String>{};
-  final deduped = <String>[];
-  for (final part in rawParts) {
-    if (part == null || part.isEmpty) continue;
-    final key = part.trim().toLowerCase();
-    if (key.isEmpty || seen.contains(key)) continue;
-    seen.add(key);
-    deduped.add(part);
-  }
-  final capped = deduped.take(2).toList();
-  if (capped.isEmpty) return null;
-  return capped.join('·');
 }
 
 /// Production [LocationService]. Owner override: the app's data (birds/trails/

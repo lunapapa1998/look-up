@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../config.dart';
 import '../../models/discovery.dart';
 import '../../models/observation.dart' show SpeciesType;
 import '../../screens/observation_form_screen.dart';
@@ -20,7 +21,7 @@ import '../sample_data_notice.dart';
 ///
 /// Flat (AppRadius.card, 1px outline, no shadow), no animations. Values are
 /// reference indicators / recorded data, never a promise of what will be
-/// seen. The demo location (강화) is stated on the card.
+/// seen. The region being shown is stated on the card.
 class JourneyCard extends ConsumerWidget {
   const JourneyCard({super.key, this.onConditionsTap});
 
@@ -132,7 +133,9 @@ class JourneyCard extends ConsumerWidget {
       ),
     ];
 
-    final region = isDay ? '강화 · 낮 새 관찰' : '강화 · 밤 별 관찰';
+    final placeName =
+        ref.watch(locationProvider).valueOrNull?.placeName ?? fallbackPlaceName;
+    final region = isDay ? '$placeName · 낮 새 관찰' : '$placeName · 밤 별 관찰';
 
     return Container(
       key: cardKey,

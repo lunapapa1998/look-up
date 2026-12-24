@@ -14,6 +14,7 @@ import '../widgets/common/mode_toggle.dart';
 import '../widgets/journey/journey_card.dart';
 import '../widgets/night_sky_scale.dart';
 import '../widgets/night_sky_tag.dart';
+import '../widgets/region_picker.dart';
 import '../widgets/sample_data_notice.dart';
 import '../widgets/score_gauge.dart';
 import '../widgets/tonight_sky_section.dart';
@@ -163,28 +164,36 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen>
                 // squeezing the brand title out of row 1 at 320px.
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 140),
-                  child: Container(
-                    decoration: BoxDecoration(
+                  child: Semantics(
+                    button: true,
+                    label: '지역 바꾸기, 현재 $locationLabel',
+                    excludeSemantics: true,
+                    child: Material(
                       color: colorScheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(20),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.explore, size: 16),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            locationLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: const Key('home_region_button'),
+                        onTap: () => showRegionPicker(context),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.explore, size: 16),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  locationLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const Icon(Icons.arrow_drop_down, size: 20),
+                            ],
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
