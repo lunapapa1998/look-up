@@ -266,6 +266,7 @@ class Snapshot:
         courses: set[str] = set()
         species: dict[str, dict] = {}
         for region in registry.REGIONS:
+            print(f"{datetime.now(KST):%H:%M:%S} {region.label}", flush=True)
             base = f"regions/{region.id}"
             at = {"lat": region.center_lat, "lng": region.center_lng}
             for mode in ("day", "night"):
@@ -292,6 +293,7 @@ class Snapshot:
                     if bird.get("nameSci"):
                         species[bird["nameSci"]] = bird
         place_names.save()
+        print(f"{datetime.now(KST):%H:%M:%S} 코스 {len(courses)}, 새 {len(species)}종", flush=True)
         for crs_idx in sorted(courses):
             data = self.get("/api/trails/detail", crsIdx=crs_idx)
             self.save(f"trails/{crs_idx}.json", data, bool(data) and not data.get("degraded"), "places")
@@ -317,7 +319,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     sources = probe_sources()
     for name, state in sources.items():
-        print(f"{name}: {state}")
+        print(f"{name}: {state}", flush=True)
 
     snapshot = Snapshot(out)
     snapshot.build()
