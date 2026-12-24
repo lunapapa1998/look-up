@@ -1,13 +1,10 @@
-import 'dart:async';
 import 'dart:convert';
 
-import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/observation.dart';
 
-/// Thrown by [EcologApi] implementations when the server returns a non-2xx
-/// response. [message] is the response body, or the `detail` field of a
-/// JSON error body when present.
+/// Thrown by [EcologApi] implementations, e.g. 404 for an unknown record id.
 class EcologApiException implements Exception {
   final int statusCode;
   final String message;
@@ -18,7 +15,7 @@ class EcologApiException implements Exception {
   String toString() => 'EcologApiException($statusCode): $message';
 }
 
-/// Contract for the `/api` ecolog backend. JSON bodies, no auth.
+/// Storage contract for observation records and badge progress.
 abstract class EcologApi {
   Future<List<Observation>> listObservations({SpeciesType? speciesType});
 
@@ -33,120 +30,8 @@ abstract class EcologApi {
   Future<List<BadgeProgress>> listBadges();
 }
 
-/// HTTP implementation of [EcologApi] against a FastAPI-style backend.
-class HttpEcologApi implements EcologApi {
-  final String baseUrl;
-  final http.Client client;
-  final Duration timeout;
-
-  HttpEcologApi(
-    this.baseUrl, {
-    http.Client? client,
-    this.timeout = const Duration(seconds: 10),
-  }) : client = client ?? http.Client();
-
-  static const _headers = {'Content-Type': 'application/json'};
-
-  /// Awaits [request], mapping a [timeout] overrun to a 408
-  /// [EcologApiException].
-  Future<http.Response> _send(Future<http.Response> request) async {
-    try {
-      return await request.timeout(timeout);
-    } on TimeoutException {
-      throw EcologApiException(408, '서버 응답 시간이 초과됐어요');
-    }
-  }
-
-  Uri _uri(String path, [Map<String, String>? queryParameters]) {
-    final uri = Uri.parse('$baseUrl$path');
-    if (queryParameters == null || queryParameters.isEmpty) return uri;
-    return uri.replace(queryParameters: queryParameters);
-  }
-
-  void _checkStatus(http.Response response, int expected) {
-    if (response.statusCode == expected) return;
-    var message = response.body;
-    try {
-      final decoded = json.decode(response.body);
-      if (decoded is Map<String, dynamic> && decoded['detail'] is String) {
-        message = decoded['detail'] as String;
-      }
-    } catch (_) {
-      // Response body wasn't JSON; fall back to the raw body as the message.
-    }
-    throw EcologApiException(response.statusCode, message);
-  }
-
-  @override
-  Future<List<Observation>> listObservations({SpeciesType? speciesType}) async {
-    final uri = _uri(
-      '/api/observations',
-      speciesType != null ? {'speciesType': speciesType.toJson()} : null,
-    );
-    final response = await _send(client.get(uri, headers: _headers));
-    _checkStatus(response, 200);
-    final data = json.decode(response.body) as List<dynamic>;
-    return data
-        .map((e) => Observation.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
-  @override
-  Future<Observation> getObservation(int id) async {
-    final response = await _send(
-      client.get(_uri('/api/observations/$id'), headers: _headers),
-    );
-    _checkStatus(response, 200);
-    return Observation.fromJson(json.decode(response.body) as Map<String, dynamic>);
-  }
-
-  @override
-  Future<Observation> createObservation(ObservationCreate body) async {
-    final response = await _send(
-      client.post(
-        _uri('/api/observations'),
-        headers: _headers,
-        body: json.encode(body.toJson()),
-      ),
-    );
-    _checkStatus(response, 201);
-    return Observation.fromJson(json.decode(response.body) as Map<String, dynamic>);
-  }
-
-  @override
-  Future<Observation> updateObservation(int id, ObservationUpdate body) async {
-    final response = await _send(
-      client.patch(
-        _uri('/api/observations/$id'),
-        headers: _headers,
-        body: json.encode(body.toJson()),
-      ),
-    );
-    _checkStatus(response, 200);
-    return Observation.fromJson(json.decode(response.body) as Map<String, dynamic>);
-  }
-
-  @override
-  Future<void> deleteObservation(int id) async {
-    final response = await _send(
-      client.delete(_uri('/api/observations/$id'), headers: _headers),
-    );
-    _checkStatus(response, 204);
-  }
-
-  @override
-  Future<List<BadgeProgress>> listBadges() async {
-    final response =
-        await _send(client.get(_uri('/api/badges'), headers: _headers));
-    _checkStatus(response, 200);
-    final data = json.decode(response.body) as List<dynamic>;
-    return data
-        .map((e) => BadgeProgress.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-}
-
-/// In-memory implementation of [EcologApi] for widget/unit tests. No HTTP.
+/// In-memory [EcologApi]: used directly by tests, and as the base of
+/// [LocalEcologApi].
 class FakeEcologApi implements EcologApi {
   final List<Observation> _observations = [];
   int _nextId;
@@ -266,5 +151,58 @@ class FakeEcologApi implements EcologApi {
         currentCount: count,
       );
     }).toList();
+  }
+}
+
+/// On-device [EcologApi]: records live in [SharedPreferences] as JSON and are
+/// never sent to a server. Uninstalling the app removes them.
+class LocalEcologApi extends FakeEcologApi {
+  LocalEcologApi(this._prefs) : super(seed: _load(_prefs));
+
+  static const storageKey = 'ecolog.observations.v1';
+
+  final SharedPreferences _prefs;
+
+  static List<Observation> _load(SharedPreferences prefs) {
+    final raw = prefs.getString(storageKey);
+    if (raw == null) return const [];
+    return (json.decode(raw) as List<dynamic>)
+        .map((e) => Observation.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> _persist() async {
+    final all = await super.listObservations();
+    await _prefs.setString(
+      storageKey,
+      json.encode([for (final o in all) o.toJson()]),
+    );
+  }
+
+  /// Newest observation first.
+  @override
+  Future<List<Observation>> listObservations({SpeciesType? speciesType}) async {
+    final all = await super.listObservations(speciesType: speciesType);
+    return all..sort((a, b) => b.observedAt.compareTo(a.observedAt));
+  }
+
+  @override
+  Future<Observation> createObservation(ObservationCreate body) async {
+    final created = await super.createObservation(body);
+    await _persist();
+    return created;
+  }
+
+  @override
+  Future<Observation> updateObservation(int id, ObservationUpdate body) async {
+    final updated = await super.updateObservation(id, body);
+    await _persist();
+    return updated;
+  }
+
+  @override
+  Future<void> deleteObservation(int id) async {
+    await super.deleteObservation(id);
+    await _persist();
   }
 }

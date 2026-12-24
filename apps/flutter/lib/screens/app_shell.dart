@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/journey_providers.dart';
+import 'diary_list_screen.dart';
 import 'home_discovery_screen.dart';
 import 'observation_map_screen.dart';
-import 'packages_catalog_screen.dart';
 import 'trails_catalog_screen.dart';
 
 /// Bottom-navigation shell hosting the app's 4 top-level tabs. The selected
@@ -27,7 +27,7 @@ class AppShell extends ConsumerWidget {
           ),
           const ObservationMapScreen(),
           const TrailsCatalogScreen(),
-          const PackagesCatalogScreen(),
+          const DiaryListScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -37,7 +37,7 @@ class AppShell extends ConsumerWidget {
           NavigationDestination(icon: Icon(Icons.home), label: '홈'),
           NavigationDestination(icon: Icon(Icons.map), label: '관찰 지도'),
           NavigationDestination(icon: Icon(Icons.radar), label: '발견'),
-          NavigationDestination(icon: Icon(Icons.route), label: '낮-밤 패키지'),
+          NavigationDestination(icon: Icon(Icons.edit_note), label: '내 기록'),
         ],
       ),
     );

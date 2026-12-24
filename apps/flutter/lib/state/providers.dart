@@ -1,22 +1,37 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import '../api/demo/fallback_apis.dart';
 import '../api/ecolog_api.dart';
-import '../config.dart';
 import '../models/observation.dart';
-import 'sample_data_provider.dart';
 
-/// The [EcologApi] implementation used throughout the app.
-///
-/// Defaults to [HttpEcologApi] against [defaultApiBaseUrl]. Override via
-/// `ProviderScope(overrides: [ecologApiProvider.overrideWithValue(...)])`
-/// in tests, e.g. with `FakeEcologApi`. With [demoFallbackEnabled], wrapped
-/// in [FallbackEcologApi] so writes fall back to an on-device store.
-final ecologApiProvider = Provider<EcologApi>((ref) {
-  final api = HttpEcologApi(defaultApiBaseUrl);
-  if (!demoFallbackEnabled) return api;
-  return FallbackEcologApi(primary: api, reporter: sampleReporterFor(ref));
-});
+/// Loaded once in `main()` before `runApp` and injected as an override.
+final sharedPreferencesProvider = Provider<SharedPreferences>(
+  (ref) => throw UnimplementedError('override in main()'),
+);
+
+/// Whether the first-launch intro has been completed on this device.
+final introSeenProvider = NotifierProvider<IntroSeenNotifier, bool>(
+  IntroSeenNotifier.new,
+);
+
+class IntroSeenNotifier extends Notifier<bool> {
+  static const storageKey = 'intro.seen';
+
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider).getBool(storageKey) ?? false;
+
+  void markSeen() {
+    ref.read(sharedPreferencesProvider).setBool(storageKey, true);
+    state = true;
+  }
+}
+
+/// Observation records, stored on this device only (see [LocalEcologApi]).
+/// Tests override this with `FakeEcologApi`.
+final ecologApiProvider = Provider<EcologApi>(
+  (ref) => LocalEcologApi(ref.watch(sharedPreferencesProvider)),
+);
 
 /// Observation list as async state (loading/error/data), backed by
 /// [EcologApi.listObservations]. Mutating methods call the API then

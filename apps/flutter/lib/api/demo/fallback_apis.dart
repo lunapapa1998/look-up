@@ -1,12 +1,10 @@
 import '../../models/discovery.dart';
-import '../../models/observation.dart';
 import '../../models/observation_map.dart';
 import '../../models/region.dart';
 import '../../models/species.dart';
 import '../../models/starlight_forecast.dart';
 import '../../models/tide.dart';
 import '../../models/trails.dart';
-import '../ecolog_api.dart';
 import '../observation_map_api.dart';
 import '../regions_api.dart';
 import '../species_api.dart';
@@ -26,7 +24,6 @@ enum SampleSource {
   regions,
   tide,
   species,
-  ecolog,
 }
 
 /// Callback pair the `Fallback*Api` wrappers use to report whether a call
@@ -223,103 +220,5 @@ class FallbackSpeciesApi implements SpeciesApi {
       primary: () => primary.fetchSpecies(sci: sci, ko: ko),
       sample: () => sampleSpecies(sci: sci, ko: ko),
     );
-  }
-}
-
-/// Ecolog wrapper that keeps writes working offline: when [primary] fails,
-/// the call is served by an in-memory [local] store (a reused
-/// [FakeEcologApi]) and [SampleSource.ecolog] is reported. Observations
-/// created that way are "this device only" — see [isLocalOnly].
-class FallbackEcologApi implements EcologApi {
-  FallbackEcologApi({
-    required this.primary,
-    required this.reporter,
-    FakeEcologApi? local,
-  }) : local = local ?? FakeEcologApi();
-
-  final EcologApi primary;
-  final SampleSourceReporter reporter;
-  final FakeEcologApi local;
-
-  final Set<int> _localIds = {};
-
-  /// Whether observation [id] exists only in the on-device [local] store.
-  bool isLocalOnly(int id) => _localIds.contains(id);
-
-  /// Tries [primaryCall]; on failure reports a sample and runs [localCall].
-  /// Errors from [localCall] (e.g. a 404 for an unknown id) propagate.
-  Future<T> _withLocal<T>(
-    Future<T> Function() primaryCall,
-    Future<T> Function() localCall,
-  ) async {
-    try {
-      final value = await Future.sync(primaryCall);
-      reporter.onReal(SampleSource.ecolog);
-      return value;
-    } catch (_) {
-      reporter.onSample(SampleSource.ecolog);
-      return localCall();
-    }
-  }
-
-  @override
-  Future<List<Observation>> listObservations({SpeciesType? speciesType}) {
-    return _withLocal(
-      () => primary.listObservations(speciesType: speciesType),
-      () => local.listObservations(speciesType: speciesType),
-    );
-  }
-
-  @override
-  Future<Observation> getObservation(int id) {
-    return _withLocal(
-      () => primary.getObservation(id),
-      () => local.getObservation(id),
-    );
-  }
-
-  @override
-  Future<Observation> createObservation(ObservationCreate body) {
-    return _withLocal(
-      () => primary.createObservation(body),
-      () async {
-        final created = await local.createObservation(body);
-        _localIds.add(created.id);
-        return created;
-      },
-    );
-  }
-
-  @override
-  Future<Observation> updateObservation(int id, ObservationUpdate body) async {
-    if (_localIds.contains(id)) {
-      // Never reached the server — don't send it there now.
-      final updated = await local.updateObservation(id, body);
-      reporter.onSample(SampleSource.ecolog);
-      return updated;
-    }
-    return _withLocal(
-      () => primary.updateObservation(id, body),
-      () => local.updateObservation(id, body),
-    );
-  }
-
-  @override
-  Future<void> deleteObservation(int id) async {
-    if (_localIds.contains(id)) {
-      await local.deleteObservation(id);
-      _localIds.remove(id);
-      reporter.onSample(SampleSource.ecolog);
-      return;
-    }
-    return _withLocal(
-      () => primary.deleteObservation(id),
-      () => local.deleteObservation(id),
-    );
-  }
-
-  @override
-  Future<List<BadgeProgress>> listBadges() {
-    return _withLocal(primary.listBadges, local.listBadges);
   }
 }

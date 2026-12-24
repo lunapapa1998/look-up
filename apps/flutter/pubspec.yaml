@@ -1,5 +1,5 @@
 name: lookup
-description: "A new Flutter project."
+description: "낮에는 새, 밤에는 별을 따라가는 자연관찰 여행 가이드"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -46,22 +46,13 @@ dependencies:
   # Reverse geocoding (lat/lng -> place name) for the location display.
   geocoding: ^5.0.0
 
-  # No longer used for text styles since 2026-10-31 (bundled Bithumb Gothic is
-  # the app font); kept to avoid lockfile churn before the demo.
-  google_fonts: ^6.2.1
-
   # Map rendering for the observation map (OSM tiles).
   flutter_map: ^8.3.2
   # Lat/lng geometry types used by flutter_map.
   latlong2: ^0.10.1
 
-  # Authentication: Firebase-backed identity (Google/Apple) + Kakao bridge.
-  firebase_core: ^4.15.0
-  firebase_auth: ^6.7.0
-  google_sign_in: ^7.2.0
-  # Kakao login: obtains a Kakao OAuth token that the backend exchanges for a
-  # Firebase custom token (see apps/backend/app/routers/auth_kakao.py).
-  kakao_flutter_sdk_user: ^1.9.7+3
+  # On-device storage for observation records (no account, no server copy).
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
@@ -101,8 +92,6 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/packages/
-    - assets/auth/
     - assets/brand/intro_day.png
     - assets/brand/intro_night.png
     - assets/brand/app_icon_ui.png

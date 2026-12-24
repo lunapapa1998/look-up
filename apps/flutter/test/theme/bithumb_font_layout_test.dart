@@ -4,17 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/api/suitability_api.dart';
-import 'package:lookup/auth/auth_repository.dart';
 import 'package:lookup/models/discovery.dart';
 import 'package:lookup/models/region.dart';
-import 'package:lookup/models/stay_package.dart';
 import 'package:lookup/models/trails.dart';
 import 'package:lookup/screens/home_discovery_screen.dart';
-import 'package:lookup/screens/login_screen.dart';
-import 'package:lookup/screens/packages_catalog_screen.dart';
+import 'package:lookup/screens/intro_screen.dart';
 import 'package:lookup/screens/trails_catalog_screen.dart';
 import 'package:lookup/services/location_service.dart';
-import 'package:lookup/state/auth_providers.dart';
 import 'package:lookup/state/discovery_providers.dart';
 import 'package:lookup/theme/app_theme.dart';
 import 'package:lookup/utils/keep_all.dart';
@@ -175,31 +171,19 @@ void main() {
     for (final mode in ObsMode.values) {
       final tag = '320x568 x$scale ${mode.name}';
 
-      testWidgets('login: no overflow ($tag)', (tester) async {
+      testWidgets('intro: no overflow ($tag)', (tester) async {
         _setUp(tester, scale);
         await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              authRepositoryProvider.overrideWithValue(
-                const UnavailableAuthRepository(),
-              ),
-            ],
-            child: MaterialApp(
-              theme: AppTheme.themeFor(mode),
-              home: LoginScreen(onGuestPressed: () {}),
-            ),
+          MaterialApp(
+            theme: AppTheme.themeFor(mode),
+            home: IntroScreen(onStart: () {}),
           ),
         );
         await tester.pump();
         expect(tester.takeException(), isNull);
         if (scale == 1.0) {
-          // All three buttons fit above the 32px bottom padding on a 568-tall
-          // screen without scrolling.
-          for (final key in [
-            LoginScreen.guestButtonKey,
-            LoginScreen.kakaoButtonKey,
-            LoginScreen.googleButtonKey,
-          ]) {
+          // The button fits above the 32px bottom padding without scrolling.
+          for (final key in [IntroScreen.startButtonKey]) {
             expect(
               tester.getBottomLeft(find.byKey(key)).dy,
               lessThanOrEqualTo(568 - 32 + 0.01),
@@ -214,7 +198,7 @@ void main() {
             0,
           );
         }
-        for (final label in ['로그인 없이 둘러보기', '카카오로 시작하기', 'Google로 계속하기']) {
+        for (final label in ['시작하기']) {
           await tester.ensureVisible(find.text(label));
           await tester.pump();
           expect(tester.takeException(), isNull, reason: label);
@@ -293,41 +277,6 @@ void main() {
         for (final r in _regions.regions) {
           _expectChipLabelFits(tester, Key('trail_region_${r.id}'), r.label);
         }
-      });
-
-      testWidgets('packages: chips untruncated, title <= 2 lines, no overflow '
-          '($tag)', (tester) async {
-        _setUp(tester, scale);
-        await tester.pumpWidget(
-          ProviderScope(
-            child: MaterialApp(
-              theme: AppTheme.themeFor(mode),
-              home: const PackagesCatalogScreen(),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-
-        _expectChipLabelFits(
-          tester,
-          const Key('packages_filter_all'),
-          '전체 패키지 (${exampleStayPackages.length})',
-        );
-        for (final c in PackageCategory.values) {
-          _expectChipLabelFits(tester, Key('packages_filter_${c.name}'), c.label);
-        }
-        _expectAtMostTwoLines(
-          tester,
-          find.byKey(const Key('packages_intro_title')),
-        );
-
-        await tester.drag(
-          find.byKey(const Key('packages_scroll')),
-          const Offset(0, -4000),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
       });
     }
   }

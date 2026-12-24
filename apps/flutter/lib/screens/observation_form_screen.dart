@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/ecolog_api.dart';
 import '../models/observation.dart';
 import '../state/providers.dart';
-import '../state/sample_data_provider.dart';
-import 'diary_list_screen.dart';
 
 /// Create/edit form for a single [Observation].
 ///
@@ -35,9 +33,6 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
   late SpeciesType _speciesType;
   late final TextEditingController _speciesNameController;
   late final TextEditingController _noteController;
-  late final TextEditingController _photoUrlController;
-  late final TextEditingController _latController;
-  late final TextEditingController _lngController;
   bool _saving = false;
 
   bool get _isEditing => widget.existing != null;
@@ -55,19 +50,12 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
           : widget.initialSpeciesName ?? '',
     );
     _noteController = TextEditingController(text: existing?.note ?? '');
-    _photoUrlController =
-        TextEditingController(text: existing?.photoUrl ?? '');
-    _latController = TextEditingController(text: existing?.lat?.toString() ?? '');
-    _lngController = TextEditingController(text: existing?.lng?.toString() ?? '');
   }
 
   @override
   void dispose() {
     _speciesNameController.dispose();
     _noteController.dispose();
-    _photoUrlController.dispose();
-    _latController.dispose();
-    _lngController.dispose();
     super.dispose();
   }
 
@@ -78,9 +66,6 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
 
     final speciesName = _speciesNameController.text.trim();
     final note = _noteController.text.trim();
-    final photoUrl = _photoUrlController.text.trim();
-    final lat = double.tryParse(_latController.text.trim());
-    final lng = double.tryParse(_lngController.text.trim());
 
     try {
       final notifier = ref.read(observationsProvider.notifier);
@@ -92,12 +77,6 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
             speciesName: speciesName,
             note: note.isEmpty ? null : note,
             noteSet: true,
-            photoUrl: photoUrl.isEmpty ? null : photoUrl,
-            photoUrlSet: true,
-            lat: lat,
-            latSet: true,
-            lng: lng,
-            lngSet: true,
           ),
         );
       } else {
@@ -106,41 +85,14 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
             speciesType: _speciesType,
             speciesName: speciesName,
             note: note.isEmpty ? null : note,
-            photoUrl: photoUrl.isEmpty ? null : photoUrl,
-            lat: lat,
-            lng: lng,
           ),
         );
       }
       if (!mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final navigator = Navigator.of(context);
-      // Demo fallback (spec 052) kept the write on-device only. It vanishes
-      // from the list once the server answers again, hence "임시".
-      final isSample =
-          ref.read(sampleSourcesProvider).contains(SampleSource.ecolog);
       if (!_isEditing) {
-        // Spec 058 Phase 4: a new record offers a jump to the diary. The
-        // sample notice keeps its own copy but gets the same action.
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              isSample ? '서버에 연결할 수 없어 이 기기에만 임시 저장됐어요' : '기록했어요',
-            ),
-            action: SnackBarAction(
-              label: '생태일기 보기',
-              onPressed: () => navigator.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DiaryListScreen(),
-                ),
-              ),
-            ),
-          ),
-        );
-      } else if (isSample) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('서버에 연결할 수 없어 이 기기에만 임시 저장됐어요')),
-        );
+        messenger.showSnackBar(const SnackBar(content: Text('기록했어요')));
       }
       navigator.pop();
     } on EcologApiException catch (e) {
@@ -153,11 +105,45 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
     }
   }
 
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('이 기록을 삭제할까요?'),
+        content: const Text('삭제한 기록은 되돌릴 수 없어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    await ref
+        .read(observationsProvider.notifier)
+        .deleteObservation(widget.existing!.id);
+    navigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(_isEditing ? '관찰 수정' : '새 관찰 기록'),
+        actions: [
+          if (_isEditing)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: '기록 삭제',
+              onPressed: _saving ? null : _delete,
+            ),
+        ],
       ),
       body: Form(
         key: _formKey,
@@ -185,10 +171,10 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
             const SizedBox(height: 16),
             TextFormField(
               controller: _speciesNameController,
-              decoration: const InputDecoration(labelText: '종 이름'),
+              decoration: const InputDecoration(labelText: '무엇을 봤나요?', hintText: '예: 저어새, 오리온자리'),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return '종 이름을 입력해주세요';
+                  return '이름을 입력해주세요';
                 }
                 return null;
               },
@@ -198,25 +184,6 @@ class _ObservationFormScreenState extends ConsumerState<ObservationFormScreen> {
               controller: _noteController,
               decoration: const InputDecoration(labelText: '메모'),
               maxLines: 3,
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _photoUrlController,
-              decoration: const InputDecoration(labelText: '사진 URL'),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _latController,
-              decoration: const InputDecoration(labelText: '위도'),
-              keyboardType:
-                  const TextInputType.numberWithOptions(signed: true, decimal: true),
-            ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _lngController,
-              decoration: const InputDecoration(labelText: '경도'),
-              keyboardType:
-                  const TextInputType.numberWithOptions(signed: true, decimal: true),
             ),
             const SizedBox(height: 24),
             FilledButton(

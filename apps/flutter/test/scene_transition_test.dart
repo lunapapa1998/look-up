@@ -6,19 +6,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/main.dart' show MyApp;
 import 'package:lookup/models/discovery.dart';
-import 'package:lookup/screens/auth_gate.dart';
+import 'package:lookup/screens/intro_gate.dart';
 import 'package:lookup/services/location_service.dart';
 import 'package:lookup/state/discovery_providers.dart';
+import 'package:lookup/state/providers.dart';
 import 'package:lookup/theme/app_theme.dart';
 import 'package:lookup/theme/scene_transition.dart';
 
-/// [MyApp] renders [AppShell] -> [HomeDiscoveryScreen], which reads
+import 'support/intro_overrides.dart';
+
+/// [MyApp] renders [IntroGate] -> [HomeDiscoveryScreen], which reads
 /// [suitabilityApiProvider]/[locationServiceProvider]; overridden to fakes so
 /// these tests don't make real HTTP/geolocation calls (mirrors the pattern
 /// in `mode_header_test.dart`'s full-screen pump).
 ProviderContainer _containerAt(DateTime now) {
   return ProviderContainer(
     overrides: [
+      introSeenProvider.overrideWith(IntroNotSeen.new),
       nowProvider.overrideWithValue(now),
       suitabilityApiProvider.overrideWithValue(FakeSuitabilityApi()),
       locationServiceProvider.overrideWithValue(
@@ -228,7 +232,7 @@ class _ProbePageState extends State<_ProbePage> {
 
 /// Pushes [_ProbePage] on the app's root Navigator.
 Future<_ProbePageState> _pushProbe(WidgetTester tester) async {
-  final navigator = Navigator.of(tester.element(find.byType(AuthGate)));
+  final navigator = Navigator.of(tester.element(find.byType(IntroGate)));
   navigator.push(
     MaterialPageRoute<void>(builder: (_) => const _ProbePage()),
   );

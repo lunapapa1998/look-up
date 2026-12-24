@@ -7,7 +7,6 @@ import 'package:lookup/api/observation_map_api.dart';
 import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/models/discovery.dart';
 import 'package:lookup/models/observation.dart';
-import 'package:lookup/screens/badges_screen.dart';
 import 'package:lookup/screens/observation_form_screen.dart';
 import 'package:lookup/services/location_service.dart';
 import 'package:lookup/state/discovery_providers.dart';
@@ -71,12 +70,12 @@ Future<ProviderContainer> _pumpCard(
 }
 
 void main() {
-  testWidgets('day: renders the five steps with reference wording', (
+  testWidgets('day: renders the four steps with reference wording', (
     tester,
   ) async {
     await _pumpCard(tester);
 
-    for (var i = 1; i <= 5; i++) {
+    for (var i = 1; i <= 4; i++) {
       expect(find.byKey(JourneyCard.stepKey(i)), findsOneWidget);
       expect(
         tester.getSize(find.byKey(JourneyCard.stepKey(i))).height,
@@ -85,7 +84,7 @@ void main() {
     }
     expect(find.text('오늘의 관찰 여정'), findsOneWidget);
     // Region and detail lines render through keepAll (U+2060 inside words).
-    expect(find.textContaining(keepAll('시연 지역: 강화')), findsOneWidget);
+    expect(find.text(keepAll('강화 · 낮 새 관찰')), findsOneWidget);
     expect(find.text(keepAll('매우 쾌적 (Prime) · 88점')), findsOneWidget);
     expect(find.text(keepAll('참고 지표 · 다음 관찰 시간 14:00')), findsOneWidget);
     expect(find.text(keepAll('강화도 동막갯벌')), findsOneWidget);
@@ -93,8 +92,7 @@ void main() {
       find.text(keepAll('최근 14일 시민과학 데이터(eBird) 기준 12종 기록')),
       findsOneWidget,
     );
-    expect(find.text(keepAll('관찰한 새를 생태일기에 남겨요')), findsOneWidget);
-    expect(find.text('시범'), findsOneWidget);
+    expect(find.text(keepAll('관찰한 새를 내 기록에 남겨요')), findsOneWidget);
     expect(find.text('예시'), findsNothing);
     expect(find.textContaining(keepAll('볼 수 있어요')), findsNothing);
   });
@@ -110,7 +108,7 @@ void main() {
     expect(detailText.data!.replaceAll(kWordJoiner, ''), detail);
     expect(detailText.semanticsLabel, detail);
 
-    const region = '시연 지역: 강화 · 낮 새 관찰';
+    const region = '강화 · 낮 새 관찰';
     final regionText = tester.widget<Text>(find.text(keepAll(region)));
     expect(regionText.data, contains(kWordJoiner));
     expect(regionText.semanticsLabel, region);
@@ -123,13 +121,13 @@ void main() {
           c.read(obsModeProvider.notifier).setManual(ObsMode.night),
     );
 
-    expect(find.text(keepAll('시연 지역: 강화 · 밤 별 관찰')), findsOneWidget);
+    expect(find.text(keepAll('강화 · 밤 별 관찰')), findsOneWidget);
     expect(find.text(keepAll('천체관측 최적 (Prime) · 92점')), findsOneWidget);
     expect(find.text(keepAll('참고 지표 · 다음 관찰 시간 21:40')), findsOneWidget);
     expect(find.text(keepAll('영월 별마로')), findsOneWidget);
     expect(find.textContaining(keepAll('빛공해 참고 데이터')), findsOneWidget);
     expect(
-      find.text(keepAll('관찰한 별·천체를 생태일기에 남겨요')),
+      find.text(keepAll('관찰한 별·천체를 내 기록에 남겨요')),
       findsOneWidget,
     );
     expect(find.textContaining(keepAll('eBird')), findsNothing);
@@ -179,16 +177,8 @@ void main() {
     expect(find.text('새 관찰 기록'), findsOneWidget);
   });
 
-  testWidgets('step 5 opens the badges screen', (tester) async {
-    await _pumpCard(tester);
 
-    await tester.tap(find.byKey(JourneyCard.stepKey(5)));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(BadgesScreen), findsOneWidget);
-  });
-
-  testWidgets('sample mode marks affected steps with 예시 and keeps 시범', (
+  testWidgets('sample mode marks affected steps with 예시', (
     tester,
   ) async {
     await _pumpCard(
@@ -201,7 +191,6 @@ void main() {
     );
 
     expect(find.text('예시'), findsNWidgets(2));
-    expect(find.text('시범'), findsOneWidget);
   });
 
   testWidgets('loading uses a static StatusView (no spinner)', (tester) async {
@@ -282,9 +271,9 @@ void main() {
     await _pumpCard(tester);
 
     expect(
-      tester.getSemantics(find.byKey(JourneyCard.stepKey(5))),
+      tester.getSemantics(find.byKey(JourneyCard.stepKey(4))),
       isSemantics(
-        label: '5단계 오늘의 참여. 시범. 관찰 기록으로 배지 진행도를 확인해요',
+        label: '4단계 기록하기. 관찰한 새를 내 기록에 남겨요',
         isButton: true,
         hasTapAction: true,
       ),

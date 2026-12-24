@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../api/demo/fallback_apis.dart';
 import '../api/gpx_api.dart';
 import '../api/observation_map_api.dart';
 import '../api/regions_api.dart';
+import '../api/snapshot_client.dart';
 import '../api/species_api.dart';
 import '../api/starlight_api.dart';
 import '../api/suitability_api.dart';
@@ -74,8 +76,21 @@ final obsModeProvider = NotifierProvider<ObsModeController, ObsModeState>(
   ObsModeController.new,
 );
 
+/// HTTP client behind every `Http*Api`: the public-data snapshot, unless the
+/// build names a live backend.
+final apiClientProvider = Provider<http.Client>((ref) {
+  final client = apiBaseUrl.isEmpty
+      ? SnapshotClient(publicDataBaseUrl)
+      : http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// With the snapshot client only the `/api/...` path of a request matters.
+const String _apiBaseUrl = apiBaseUrl == '' ? 'https://snapshot' : apiBaseUrl;
+
 final suitabilityApiProvider = Provider<SuitabilityApi>((ref) {
-  final api = HttpSuitabilityApi(defaultApiBaseUrl);
+  final api = HttpSuitabilityApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackSuitabilityApi(primary: api, reporter: sampleReporterFor(ref));
 });
@@ -150,13 +165,13 @@ final discoveryProvider =
     );
 
 final trailsApiProvider = Provider<TrailsApi>((ref) {
-  final api = HttpTrailsApi(defaultApiBaseUrl);
+  final api = HttpTrailsApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackTrailsApi(primary: api, reporter: sampleReporterFor(ref));
 });
 
 final regionsApiProvider = Provider<RegionsApi>((ref) {
-  final api = HttpRegionsApi(defaultApiBaseUrl);
+  final api = HttpRegionsApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackRegionsApi(primary: api, reporter: sampleReporterFor(ref));
 });
@@ -171,7 +186,7 @@ final regionsProvider = FutureProvider<RegionsResponse>((ref) async {
 final selectedRegionProvider = StateProvider<String?>((ref) => null);
 
 final speciesApiProvider = Provider<SpeciesApi>((ref) {
-  final api = HttpSpeciesApi(defaultApiBaseUrl);
+  final api = HttpSpeciesApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackSpeciesApi(primary: api, reporter: sampleReporterFor(ref));
 });
@@ -187,7 +202,7 @@ final speciesInfoProvider = FutureProvider.family<SpeciesInfo, SpeciesQuery>((
 });
 
 final tideApiProvider = Provider<TideApi>((ref) {
-  final api = HttpTideApi(defaultApiBaseUrl);
+  final api = HttpTideApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackTideApi(primary: api, reporter: sampleReporterFor(ref));
 });
@@ -291,7 +306,7 @@ final hotspotsProvider = Provider<List<Hotspot>>((ref) {
 });
 
 final observationMapApiProvider = Provider<ObservationMapApi>((ref) {
-  final api = HttpObservationMapApi(defaultApiBaseUrl);
+  final api = HttpObservationMapApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackObservationMapApi(
     primary: api,
@@ -340,7 +355,7 @@ final spotSuitabilityProvider =
     });
 
 final starlightApiProvider = Provider<StarlightApi>((ref) {
-  final api = HttpStarlightApi(defaultApiBaseUrl);
+  final api = HttpStarlightApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
   if (!demoFallbackEnabled) return api;
   return FallbackStarlightApi(primary: api, reporter: sampleReporterFor(ref));
 });

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/discovery.dart';
 import '../../models/observation.dart' show SpeciesType;
-import '../../screens/badges_screen.dart';
 import '../../screens/observation_form_screen.dart';
 import '../../state/discovery_providers.dart';
 import '../../state/journey_providers.dart';
@@ -15,9 +14,9 @@ import '../common/eyebrow_label.dart';
 import '../common/status_view.dart';
 import '../sample_data_notice.dart';
 
-/// Home '오늘의 관찰 여정' card (spec 058 Phase 3): five tappable steps that
+/// Home '오늘의 관찰 여정' card (spec 058 Phase 3): four tappable steps that
 /// link existing screens/tabs — ① 오늘 조건 → ② 추천 장소 → ③ 주변 코스·음식점
-/// → ④ 기록하기 → ⑤ 오늘의 참여(시범).
+/// → ④ 기록하기.
 ///
 /// Flat (AppRadius.card, 1px outline, no shadow), no animations. Values are
 /// reference indicators / recorded data, never a promise of what will be
@@ -121,7 +120,7 @@ class JourneyCard extends ConsumerWidget {
         icon: Icons.edit_note,
         title: '기록하기',
         detail: _StepDetail.lines([
-          isDay ? '관찰한 새를 생태일기에 남겨요' : '관찰한 별·천체를 생태일기에 남겨요',
+          isDay ? '관찰한 새를 내 기록에 남겨요' : '관찰한 별·천체를 내 기록에 남겨요',
         ]),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -131,19 +130,9 @@ class JourneyCard extends ConsumerWidget {
           ),
         ),
       ),
-      _JourneyStep(
-        number: 5,
-        icon: Icons.emoji_events_outlined,
-        title: '오늘의 참여',
-        pilot: true,
-        detail: const _StepDetail.lines(['관찰 기록으로 배지 진행도를 확인해요']),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const BadgesScreen()),
-        ),
-      ),
     ];
 
-    final region = isDay ? '시연 지역: 강화 · 낮 새 관찰' : '시연 지역: 강화 · 밤 별 관찰';
+    final region = isDay ? '강화 · 낮 새 관찰' : '강화 · 밤 별 관찰';
 
     return Container(
       key: cardKey,
@@ -212,7 +201,6 @@ class _JourneyStep extends StatelessWidget {
     required this.detail,
     required this.onTap,
     this.sample = false,
-    this.pilot = false,
   });
 
   final int number;
@@ -221,7 +209,6 @@ class _JourneyStep extends StatelessWidget {
   final _StepDetail detail;
   final VoidCallback onTap;
   final bool sample;
-  final bool pilot;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +247,6 @@ class _JourneyStep extends StatelessWidget {
 
     final label = [
       '$number단계 $title',
-      if (pilot) '시범',
       detail.message,
       if (sample) '예시 데이터',
     ].join('. ');
@@ -323,10 +309,6 @@ class _JourneyStep extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              if (pilot) ...[
-                                const SizedBox(width: AppSpacing.xs),
-                                const _PilotTag(),
-                              ],
                               if (sample) ...[
                                 const SizedBox(width: AppSpacing.xs),
                                 const SampleMark(compact: true),
@@ -353,30 +335,6 @@ class _JourneyStep extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Small outlined '시범' tag: the feature is a pilot (no server-side
-/// missions or account link yet).
-class _PilotTag extends StatelessWidget {
-  const _PilotTag();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      key: const Key('journey_pilot_tag'),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outline, width: 1),
-        borderRadius: BorderRadius.circular(AppRadius.link),
-      ),
-      child: Text(
-        '시범',
-        style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurface),
       ),
     );
   }

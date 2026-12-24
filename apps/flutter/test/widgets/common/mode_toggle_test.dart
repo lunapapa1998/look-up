@@ -8,13 +8,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/main.dart' show MyApp;
 import 'package:lookup/models/discovery.dart';
-import 'package:lookup/screens/auth_gate.dart';
+import 'package:lookup/screens/intro_gate.dart';
 import 'package:lookup/services/location_service.dart';
 import 'package:lookup/state/discovery_providers.dart';
+import 'package:lookup/state/providers.dart';
 import 'package:lookup/theme/app_theme.dart';
 import 'package:lookup/theme/lookup_colors.dart';
 import 'package:lookup/theme/scene_transition.dart';
 import 'package:lookup/widgets/common/mode_toggle.dart';
+
+import '../../support/intro_overrides.dart';
 
 /// WCAG 2.x contrast ratio between two opaque colors.
 double contrastRatio(Color a, Color b) {
@@ -145,6 +148,7 @@ Widget _pure(
 ProviderContainer _containerAt(DateTime now) {
   return ProviderContainer(
     overrides: [
+          introSeenProvider.overrideWith(IntroNotSeen.new),
       nowProvider.overrideWithValue(now),
       suitabilityApiProvider.overrideWithValue(FakeSuitabilityApi()),
       locationServiceProvider.overrideWithValue(
@@ -215,7 +219,7 @@ Future<(ProviderContainer, int Function())> _pumpAppWithToggle(
     UncontrolledProviderScope(container: container, child: const MyApp()),
   );
   await tester.pump();
-  Navigator.of(tester.element(find.byType(AuthGate))).push(
+  Navigator.of(tester.element(find.byType(IntroGate))).push(
     MaterialPageRoute<void>(builder: (_) => const _ToggleProbePage()),
   );
   await tester.pumpAndSettle();

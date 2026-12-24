@@ -3,43 +3,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/api/ecolog_api.dart';
 import 'package:lookup/api/suitability_api.dart';
-import 'package:lookup/auth/auth_repository.dart';
 import 'package:lookup/models/discovery.dart';
 import 'package:lookup/screens/app_shell.dart';
-import 'package:lookup/screens/auth_gate.dart';
-import 'package:lookup/screens/login_screen.dart';
+import 'package:lookup/screens/intro_gate.dart';
+import 'package:lookup/screens/intro_screen.dart';
 import 'package:lookup/services/location_service.dart';
-import 'package:lookup/state/auth_providers.dart';
 import 'package:lookup/state/discovery_providers.dart';
 import 'package:lookup/state/providers.dart';
 import 'package:lookup/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const _title = '위를 봐요.';
 const _subtitle = '고개를 들면 여행이 시작됩니다.';
 const _body = '새가 날아드는 낮부터\n'
     '별이 쏟아지는 밤까지\n'
     '모두 당신을 위해 펼쳐져 있어요.';
-const _guestLabel = '로그인 없이 둘러보기';
-const _kakaoLabel = '카카오로 시작하기';
-const _googleLabel = 'Google로 계속하기';
+const _startLabel = '시작하기';
 
-Future<void> _pumpLogin(
+Future<void> _pumpIntro(
   WidgetTester tester, {
-  VoidCallback? onGuest,
+  VoidCallback? onStart,
   ObsMode? mode,
 }) async {
   await tester.pumpWidget(
-    ProviderScope(
-      // Sign-in is not under test; the unavailable repository keeps auth inert.
-      overrides: [
-        authRepositoryProvider.overrideWithValue(
-          const UnavailableAuthRepository(),
-        ),
-      ],
-      child: MaterialApp(
-        theme: mode == null ? null : AppTheme.themeFor(mode),
-        home: LoginScreen(onGuestPressed: onGuest),
-      ),
+    MaterialApp(
+      theme: mode == null ? null : AppTheme.themeFor(mode),
+      home: IntroScreen(onStart: onStart),
     ),
   );
   await tester.pump();
@@ -48,7 +37,7 @@ Future<void> _pumpLogin(
 void main() {
   testWidgets('shows the brand copy and drops the old intro copy',
       (tester) async {
-    await _pumpLogin(tester);
+    await _pumpIntro(tester);
 
     expect(find.text(_title), findsOneWidget);
     expect(find.text(_subtitle), findsOneWidget);
@@ -65,7 +54,7 @@ void main() {
 
   testWidgets('no logo; title -> subtitle -> body, title is a large header',
       (tester) async {
-    await _pumpLogin(tester);
+    await _pumpIntro(tester);
 
     expect(find.image(const AssetImage('assets/auth/logo.png')), findsNothing);
 
@@ -102,14 +91,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await _pumpLogin(tester, onGuest: () {}, mode: ObsMode.day);
+    await _pumpIntro(tester, onStart: () {}, mode: ObsMode.day);
 
     // Title starts at 30% of the full-width 3:4 intro image (~156 of 844).
     final titleTop = tester.getTopLeft(find.text(_title)).dy;
     expect(titleTop / 844, inInclusiveRange(0.15, 0.25));
-    final guestTop =
-        tester.getTopLeft(find.byKey(LoginScreen.guestButtonKey)).dy;
-    expect(guestTop / 844, inInclusiveRange(0.62, 0.78));
+    final startTop =
+        tester.getTopLeft(find.byKey(IntroScreen.startButtonKey)).dy;
+    // The single button sits at the bottom (32px padding).
+    expect(startTop / 844, inInclusiveRange(0.85, 0.92));
     expect(tester.takeException(), isNull);
   });
 
@@ -125,7 +115,7 @@ void main() {
         tester.view.viewPadding = FakeViewPadding.zero;
         addTearDown(tester.view.reset);
 
-        await _pumpLogin(tester, onGuest: () {}, mode: mode);
+        await _pumpIntro(tester, onStart: () {}, mode: mode);
         expect(tester.takeException(), isNull);
 
         // Title and subtitle fully on screen.
@@ -135,22 +125,17 @@ void main() {
           expect(rect.bottom, lessThanOrEqualTo(size.height));
         }
 
-        final guest = tester.getRect(find.byKey(LoginScreen.guestButtonKey));
-        final kakao = tester.getRect(find.byKey(LoginScreen.kakaoButtonKey));
-        final google =
-            tester.getRect(find.byKey(LoginScreen.googleButtonKey));
+        final start = tester.getRect(find.byKey(IntroScreen.startButtonKey));
 
-        // Last copy block ends above the guest button.
+        // Last copy block ends above the start button.
         final body = tester.getRect(find.text(_body));
-        expect(body.bottom, lessThanOrEqualTo(guest.top));
+        expect(body.bottom, lessThanOrEqualTo(start.top));
 
         // Buttons fully on screen, stacked without overlap.
-        for (final button in [guest, kakao, google]) {
+        for (final button in [start]) {
           expect(button.top, greaterThanOrEqualTo(0));
           expect(button.bottom, lessThanOrEqualTo(size.height));
         }
-        expect(guest.bottom, lessThanOrEqualTo(kakao.top));
-        expect(kakao.bottom, lessThanOrEqualTo(google.top));
       });
     }
   }
@@ -166,24 +151,24 @@ void main() {
     Future<(Offset, double)> measure(ObsMode mode) async {
       // Fresh tree per mode so no state carries over between themes.
       await tester.pumpWidget(const SizedBox.shrink());
-      await _pumpLogin(tester, onGuest: () {}, mode: mode);
+      await _pumpIntro(tester, onStart: () {}, mode: mode);
       expect(tester.takeException(), isNull);
       return (
         tester.getTopLeft(find.text(_title)),
-        tester.getTopLeft(find.byKey(LoginScreen.guestButtonKey)).dy,
+        tester.getTopLeft(find.byKey(IntroScreen.startButtonKey)).dy,
       );
     }
 
-    final (dayTitle, dayGuestTop) = await measure(ObsMode.day);
-    final (nightTitle, nightGuestTop) = await measure(ObsMode.night);
+    final (dayTitle, dayStartTop) = await measure(ObsMode.day);
+    final (nightTitle, nightStartTop) = await measure(ObsMode.night);
     expect(nightTitle.dx, closeTo(dayTitle.dx, 0.5));
     expect(nightTitle.dy, closeTo(dayTitle.dy, 0.5));
-    expect(nightGuestTop, closeTo(dayGuestTop, 0.5));
+    expect(nightStartTop, closeTo(dayStartTop, 0.5));
   });
 
   for (final mode in ObsMode.values) {
     testWidgets('copy colors match the mockup (${mode.name})', (tester) async {
-      await _pumpLogin(tester, mode: mode);
+      await _pumpIntro(tester, mode: mode);
       final night = mode == ObsMode.night;
       Color? colorOf(String text) =>
           tester.widget<Text>(find.text(text)).style?.color;
@@ -198,102 +183,40 @@ void main() {
       );
     });
 
-    testWidgets(
-        'buttons: guest (white, chevron) -> Kakao -> Google (navy) '
-        '(${mode.name})', (tester) async {
-      await _pumpLogin(tester, onGuest: () {}, mode: mode);
-      final night = mode == ObsMode.night;
+    testWidgets('single start button, no login (${mode.name})', (tester) async {
+      await _pumpIntro(tester, onStart: () {}, mode: mode);
 
-      // The old teal FilledButton is gone.
-      expect(find.byType(FilledButton), findsNothing);
+      final start = find.byKey(IntroScreen.startButtonKey);
+      expect(
+        find.descendant(of: start, matching: find.text(_startLabel)),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      expect(find.textContaining('카카오'), findsNothing);
+      expect(find.textContaining('Google'), findsNothing);
 
-      final guest = find.byKey(LoginScreen.guestButtonKey);
-      final kakao = find.byKey(LoginScreen.kakaoButtonKey);
-      final google = find.byKey(LoginScreen.googleButtonKey);
-      expect(find.descendant(of: guest, matching: find.text(_guestLabel)),
-          findsOneWidget);
-      expect(find.descendant(of: kakao, matching: find.text(_kakaoLabel)),
-          findsOneWidget);
-      expect(find.descendant(of: google, matching: find.text(_googleLabel)),
-          findsOneWidget);
-
-      final guestY = tester.getTopLeft(guest).dy;
-      final kakaoY = tester.getTopLeft(kakao).dy;
-      final googleY = tester.getTopLeft(google).dy;
-      expect(guestY, lessThan(kakaoY));
-      expect(kakaoY, lessThan(googleY));
-      // 12px gaps between 56-high buttons.
-      expect(kakaoY - guestY, closeTo(56 + 12, 0.5));
-      expect(googleY - kakaoY, closeTo(56 + 12, 0.5));
-
-      // Full column width (24px gutters, column capped at 480).
       final screenWidth = tester.getSize(find.byType(Scaffold)).width;
-      final expectedWidth =
-          (screenWidth - 48).clamp(0.0, LoginScreen.maxContentWidth);
-      for (final button in [guest, kakao, google]) {
-        final size = tester.getSize(button);
-        expect(size.height, 56);
-        expect(size.width, closeTo(expectedWidth, 0.5));
-        expect(
-          find.descendant(
-            of: button,
-            matching: find.byIcon(Icons.chevron_right),
-          ),
-          findsOneWidget,
-        );
-      }
-
-      final guestMaterial = tester.widget<Material>(guest);
-      expect(guestMaterial.color, const Color(0xFFFFFFFF));
-      expect(guestMaterial.elevation, 0);
-      final guestShape = guestMaterial.shape! as RoundedRectangleBorder;
-      expect(guestShape.borderRadius, BorderRadius.circular(12));
+      final size = tester.getSize(start);
+      expect(size.height, 56);
       expect(
-        tester.widget<Text>(find.text(_guestLabel)).style?.color,
-        const Color(0xFF141414),
+        size.width,
+        closeTo((screenWidth - 48).clamp(0.0, IntroScreen.maxContentWidth), 0.5),
       );
-
-      for (final button in [kakao, google]) {
-        final material = tester.widget<Material>(button);
-        final shape = material.shape! as RoundedRectangleBorder;
-        if (night) {
-          expect(material.color, const Color(0xD91E2333));
-          expect(shape.side.width, 1);
-          expect(shape.side.color, const Color(0x40FFFFFF));
-        } else {
-          expect(material.color, const Color(0xFF1E2333));
-          expect(shape.side, BorderSide.none);
-        }
-      }
-
-      // Brand marks are kept on the social buttons.
-      expect(
-        find.descendant(
-          of: kakao,
-          matching:
-              find.image(const AssetImage('assets/auth/kakao_symbol.png')),
-        ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: google,
-          matching: find.image(const AssetImage('assets/auth/google_g.png')),
-        ),
-        findsOneWidget,
-      );
+      final material = tester.widget<Material>(start);
+      expect(material.color, const Color(0xFFFFFFFF));
+      expect(material.elevation, 0);
     });
   }
 
   testWidgets('day theme shows the day intro background', (tester) async {
-    await _pumpLogin(tester, mode: ObsMode.day);
+    await _pumpIntro(tester, mode: ObsMode.day);
 
     expect(
-      find.image(const AssetImage(LoginScreen.introDayAsset)),
+      find.image(const AssetImage(IntroScreen.introDayAsset)),
       findsOneWidget,
     );
     expect(
-      find.image(const AssetImage(LoginScreen.introNightAsset)),
+      find.image(const AssetImage(IntroScreen.introNightAsset)),
       findsNothing,
     );
     expect(
@@ -303,14 +226,14 @@ void main() {
   });
 
   testWidgets('night theme shows the night intro background', (tester) async {
-    await _pumpLogin(tester, mode: ObsMode.night);
+    await _pumpIntro(tester, mode: ObsMode.night);
 
     expect(
-      find.image(const AssetImage(LoginScreen.introNightAsset)),
+      find.image(const AssetImage(IntroScreen.introNightAsset)),
       findsOneWidget,
     );
     expect(
-      find.image(const AssetImage(LoginScreen.introDayAsset)),
+      find.image(const AssetImage(IntroScreen.introDayAsset)),
       findsNothing,
     );
   });
@@ -330,13 +253,13 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await _pumpLogin(tester, onGuest: () {}, mode: mode);
+        await _pumpIntro(tester, onStart: () {}, mode: mode);
 
         expect(find.text(_title), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // Every button is reachable (content scrolls on short screens).
-        for (final label in [_guestLabel, _kakaoLabel, _googleLabel]) {
+        for (final label in [_startLabel]) {
           await tester.ensureVisible(find.text(label));
           await tester.pump();
           expect(tester.takeException(), isNull);
@@ -345,32 +268,32 @@ void main() {
     }
   }
 
-  testWidgets('guest button calls onGuestPressed', (tester) async {
+  testWidgets('start button calls onStart', (tester) async {
     var taps = 0;
-    await _pumpLogin(tester, onGuest: () => taps++);
+    await _pumpIntro(tester, onStart: () => taps++);
 
-    final guest = find.text(_guestLabel);
-    await tester.ensureVisible(guest);
+    final start = find.text(_startLabel);
+    await tester.ensureVisible(start);
     await tester.pump();
-    await tester.tap(guest);
+    await tester.tap(start);
     await tester.pump();
 
     expect(taps, 1);
   });
 
   for (final mode in ObsMode.values) {
-    testWidgets('AuthGate: guest button enters AppShell (${mode.name})',
+    testWidgets('IntroGate: start enters AppShell and is remembered (${mode.name})',
         (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            authRepositoryProvider.overrideWithValue(
-              const UnavailableAuthRepository(),
-            ),
+            sharedPreferencesProvider.overrideWithValue(prefs),
             ecologApiProvider.overrideWithValue(FakeEcologApi()),
             suitabilityApiProvider.overrideWithValue(FakeSuitabilityApi()),
             locationServiceProvider.overrideWithValue(
@@ -386,22 +309,23 @@ void main() {
           ],
           child: MaterialApp(
             theme: AppTheme.themeFor(mode),
-            home: const AuthGate(),
+            home: const IntroGate(),
           ),
         ),
       );
       await tester.pump();
-      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(IntroScreen), findsOneWidget);
       expect(find.byType(AppShell), findsNothing);
 
-      final guest = find.text(_guestLabel);
-      await tester.ensureVisible(guest);
+      final start = find.text(_startLabel);
+      await tester.ensureVisible(start);
       await tester.pump();
-      await tester.tap(guest);
+      await tester.tap(start);
       await tester.pump();
 
-      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.byType(IntroScreen), findsNothing);
       expect(find.byType(AppShell), findsOneWidget);
+      expect(prefs.getBool(IntroSeenNotifier.storageKey), isTrue);
     });
   }
 }

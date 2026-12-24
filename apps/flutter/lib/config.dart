@@ -1,16 +1,13 @@
-/// Base URL of the ecolog backend API (see `apps/backend/.team/member.md`).
-///
-/// The backend serves everything under `/api` (e.g. `GET {baseUrl}/api/health`).
-/// Override per-platform as needed — e.g. an Android emulator must use
-/// `10.0.2.2` instead of `localhost` to reach the host machine.
-///
-/// Real device: `localhost` on the phone points at the phone itself, so pass
-/// the Mac's LAN IP at build time —
+/// Live backend base URL. Empty by default: the app then reads the public-data
+/// snapshot below. Set it only to run against a FastAPI server, e.g.
 ///   flutter run --dart-define=API_BASE_URL=http://192.168.x.x:8000
-/// The simulator/default keeps `localhost:8000`.
-const String defaultApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://localhost:8000',
+const String apiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+/// Public-data snapshot published by `.github/workflows/public-data.yml`.
+const String publicDataBaseUrl = String.fromEnvironment(
+  'PUBLIC_DATA_BASE_URL',
+  defaultValue:
+      'https://raw.githubusercontent.com/lunapapa1998/look-up/public-data/v1',
 );
 
 /// Demo fallback mode (spec 052). When true, API providers wrap their HTTP
@@ -18,7 +15,7 @@ const String defaultApiBaseUrl = String.fromEnvironment(
 /// Off by default — enable with `--dart-define=DEMO_FALLBACK=true`.
 const bool demoFallbackEnabled = bool.fromEnvironment('DEMO_FALLBACK');
 
-// GPS 연동 전까지 사용하는 고정 관측 좌표(강화 갯벌)
+// 위치 권한이 없을 때 쓰는 기본 관측 좌표(강화 갯벌)
 const double defaultObservationLat = 37.5921;
 const double defaultObservationLng = 126.3984;
 const String fallbackPlaceName = '강화·서해안';

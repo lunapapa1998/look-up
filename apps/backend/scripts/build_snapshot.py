@@ -151,6 +151,9 @@ class Snapshot:
     def build(self) -> None:
         # The server refreshes weather in the background; here we wait for it.
         get_suitability_service()._providers["environment"] = WeatherProvider()
+        center = registry.REGIONS[0]
+        regions = self.get("/api/regions", lat=center.center_lat, lng=center.center_lng)
+        self.save("regions.json", regions, regions is not None, "places")
         courses: set[str] = set()
         species: dict[str, dict] = {}
         for region in registry.REGIONS:
@@ -183,7 +186,10 @@ class Snapshot:
         for sci, bird in sorted(species.items()):
             name = f"species/{slug(sci)}.json"
             data = self.get("/api/species", sci=sci, ko=bird.get("nameKo"))
-            self.save(name, data, bool(data) and data["source"] != "none", "places")
+            # "none" still carries the conservation grade, so keep it unless an
+            # earlier run already found the article.
+            found = bool(data) and (data["source"] != "none" or name not in self.previous)
+            self.save(name, data, found, "places")
 
 
 def main() -> int:

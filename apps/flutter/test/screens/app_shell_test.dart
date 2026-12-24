@@ -5,12 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/api/ecolog_api.dart';
 import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/screens/app_shell.dart';
-import 'package:lookup/screens/packages_catalog_screen.dart';
+import 'package:lookup/screens/diary_list_screen.dart';
 import 'package:lookup/services/location_service.dart';
 import 'package:lookup/state/discovery_providers.dart';
 import 'package:lookup/state/journey_providers.dart';
 import 'package:lookup/state/providers.dart';
-import 'package:lookup/utils/keep_all.dart';
 import 'package:lookup/widgets/observation_spot_sheet.dart';
 
 void main() {
@@ -38,11 +37,15 @@ void main() {
 
       expect(find.byType(NavigationDestination), findsNWidgets(4));
       expect(find.text('홈'), findsWidgets);
-      await tester.tap(find.byIcon(Icons.route));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.edit_note),
+        ),
+      );
       await tester.pump();
-      expect(find.byType(PackagesCatalogScreen), findsOneWidget);
-      expect(find.text(keepAll(packagesIntroTitle)), findsOneWidget);
-      expect(find.text('D.U.A.L.I.S.M. · 1박 2일 생태여행'), findsNothing);
+      expect(find.byType(DiaryListScreen), findsOneWidget);
+      expect(find.text('낮-밤 패키지'), findsNothing);
     },
   );
 
@@ -87,7 +90,7 @@ void main() {
     expect(navBar().selectedIndex, 0);
 
     // Another screen switching tabs through the provider.
-    container.read(appTabIndexProvider.notifier).state = AppTab.packages;
+    container.read(appTabIndexProvider.notifier).state = AppTab.diary;
     await tester.pump();
     expect(navBar().selectedIndex, 3);
     expect(shellStack().index, 3);

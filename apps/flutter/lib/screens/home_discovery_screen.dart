@@ -17,7 +17,6 @@ import '../widgets/night_sky_tag.dart';
 import '../widgets/sample_data_notice.dart';
 import '../widgets/score_gauge.dart';
 import '../widgets/tonight_sky_section.dart';
-import 'account_screen.dart';
 
 /// Home page title (UI finishing pass, 2026-10-31). Rendered through
 /// [keepAll] so lines only break between words.
@@ -187,16 +186,6 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen>
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                IconButton(
-                  tooltip: '내 계정',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AccountScreen(),
-                    ),
-                  ),
-                  icon: const CircleAvatar(child: Icon(Icons.person)),
                 ),
               ],
             ),

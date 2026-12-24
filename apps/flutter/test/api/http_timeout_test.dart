@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:lookup/api/ecolog_api.dart';
 import 'package:lookup/api/gpx_api.dart';
 import 'package:lookup/api/observation_map_api.dart';
 import 'package:lookup/api/regions_api.dart';
@@ -11,7 +10,6 @@ import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/api/tide_api.dart';
 import 'package:lookup/api/trails_api.dart';
 import 'package:lookup/models/discovery.dart';
-import 'package:lookup/models/observation.dart';
 
 const _base = 'http://test';
 const _timeout = Duration(milliseconds: 10);
@@ -91,19 +89,6 @@ void main() {
       api.fetchSpecies(ko: '저어새'),
       throwsA(
         isA<SpeciesApiException>()
-            .having((e) => e.statusCode, 'statusCode', 408),
-      ),
-    );
-  });
-
-  test('HttpEcologApi.createObservation throws 408 on timeout', () {
-    final api = HttpEcologApi(_base, client: _slowClient(), timeout: _timeout);
-    expect(
-      api.createObservation(
-        ObservationCreate(speciesType: SpeciesType.bird, speciesName: '저어새'),
-      ),
-      throwsA(
-        isA<EcologApiException>()
             .having((e) => e.statusCode, 'statusCode', 408),
       ),
     );

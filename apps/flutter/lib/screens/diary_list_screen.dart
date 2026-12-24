@@ -19,7 +19,7 @@ class DiaryListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Row(
-          children: [AppHeaderLogo(), SizedBox(width: 8), Text('관찰 일지')],
+          children: [AppHeaderLogo(), SizedBox(width: 8), Text('내 기록')],
         ),
         actions: [
           IconButton(

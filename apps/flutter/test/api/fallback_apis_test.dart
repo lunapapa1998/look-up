@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lookup/api/demo/fallback_apis.dart';
-import 'package:lookup/api/ecolog_api.dart';
 import 'package:lookup/api/observation_map_api.dart';
 import 'package:lookup/api/regions_api.dart';
 import 'package:lookup/api/species_api.dart';
@@ -12,7 +11,6 @@ import 'package:lookup/api/suitability_api.dart';
 import 'package:lookup/api/tide_api.dart';
 import 'package:lookup/api/trails_api.dart';
 import 'package:lookup/models/discovery.dart';
-import 'package:lookup/models/observation.dart';
 import 'package:lookup/models/starlight_forecast.dart';
 import 'package:lookup/models/trails.dart';
 import 'package:lookup/state/sample_data_provider.dart';
@@ -64,33 +62,6 @@ class _TestStarlightApi implements StarlightApi {
   }
 }
 
-/// `FakeEcologApi` has no failure switch, so tests use this always-failing
-/// primary instead.
-class _ThrowingEcologApi implements EcologApi {
-  Never _fail() => throw EcologApiException(503, 'fake ecolog failure');
-
-  @override
-  Future<List<Observation>> listObservations({SpeciesType? speciesType}) async =>
-      _fail();
-
-  @override
-  Future<Observation> getObservation(int id) async => _fail();
-
-  @override
-  Future<Observation> createObservation(ObservationCreate body) async =>
-      _fail();
-
-  @override
-  Future<Observation> updateObservation(int id, ObservationUpdate body) async =>
-      _fail();
-
-  @override
-  Future<void> deleteObservation(int id) async => _fail();
-
-  @override
-  Future<List<BadgeProgress>> listBadges() async => _fail();
-}
-
 /// Suitability primary whose failure can be switched off mid-test.
 class _ToggleSuitabilityApi implements SuitabilityApi {
   bool fail = true;
@@ -128,9 +99,6 @@ class _ToggleTrailsApi implements TrailsApi {
     return _real.fetchTrailDetail(crsIdx: crsIdx);
   }
 }
-
-ObservationCreate _create() =>
-    ObservationCreate(speciesType: SpeciesType.bird, speciesName: '저어새');
 
 void main() {
   group('runWithFallback', () {
@@ -442,70 +410,6 @@ void main() {
       expect(result.nameSci, 'Platalea minor');
       expect(result.summary, contains('예시'));
       expect(r.sampled, {SampleSource.species});
-    });
-  });
-
-  group('FallbackEcologApi', () {
-    test('success returns real data and records nothing', () async {
-      final r = _recorder();
-      final primary = FakeEcologApi();
-      await primary.createObservation(_create());
-      final api = FallbackEcologApi(primary: primary, reporter: r.reporter);
-
-      final list = await api.listObservations();
-      expect(list, hasLength(1));
-      expect(api.isLocalOnly(list.first.id), isFalse);
-      expect(r.sampled, isEmpty);
-    });
-
-    test('failure falls back to the local store and records ecolog', () async {
-      final r = _recorder();
-      final api = FallbackEcologApi(
-        primary: _ThrowingEcologApi(),
-        reporter: r.reporter,
-      );
-      final list = await api.listObservations();
-      expect(list, isEmpty);
-      final badges = await api.listBadges();
-      expect(badges, isNotEmpty);
-      expect(r.sampled, {SampleSource.ecolog});
-    });
-
-    test('create on failure is stored locally and marked local-only', () async {
-      final r = _recorder();
-      final api = FallbackEcologApi(
-        primary: _ThrowingEcologApi(),
-        reporter: r.reporter,
-      );
-      final created = await api.createObservation(_create());
-      expect(api.isLocalOnly(created.id), isTrue);
-      expect(r.sampled, {SampleSource.ecolog});
-
-      final list = await api.listObservations();
-      expect(list.map((o) => o.id), contains(created.id));
-
-      final updated = await api.updateObservation(
-        created.id,
-        ObservationUpdate(note: '메모'),
-      );
-      expect(updated.note, '메모');
-
-      await api.deleteObservation(created.id);
-      expect(api.isLocalOnly(created.id), isFalse);
-      expect(await api.listObservations(), isEmpty);
-    });
-
-    test('update of an unknown id on failure propagates the 404', () async {
-      final api = FallbackEcologApi(
-        primary: _ThrowingEcologApi(),
-        reporter: _recorder().reporter,
-      );
-      expect(
-        api.updateObservation(999, ObservationUpdate(note: 'x')),
-        throwsA(
-          isA<EcologApiException>().having((e) => e.statusCode, 'status', 404),
-        ),
-      );
     });
   });
 

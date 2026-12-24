@@ -4,14 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lookup/models/discovery.dart';
 import 'package:lookup/models/region.dart';
-import 'package:lookup/models/stay_package.dart';
 import 'package:lookup/models/trails.dart';
-import 'package:lookup/screens/packages_catalog_screen.dart';
 import 'package:lookup/screens/trails_catalog_screen.dart';
 import 'package:lookup/state/discovery_providers.dart';
 import 'package:lookup/theme/app_theme.dart';
 
-/// Catalog filter chips (발견 region row, 패키지 category row) must size to
+/// Catalog filter chips (발견 region row) must size to
 /// their full label at narrow widths in both themes: no fade/clip, the
 /// bundled Bithumb Gothic label (not the runtime-loaded mono font that clipped
 /// labels on web), >= 40px visual height and a >= 44px tap target.
@@ -78,18 +76,6 @@ Future<void> _pumpTrails(WidgetTester tester, ObsMode mode) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pumpPackages(WidgetTester tester, ObsMode mode) async {
-  await tester.pumpWidget(
-    ProviderScope(
-      child: MaterialApp(
-        theme: AppTheme.themeFor(mode),
-        home: const PackagesCatalogScreen(),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
 void _expectChipFits(WidgetTester tester, Key chipKey, String label) {
   final chip = find.byKey(chipKey);
   expect(chip, findsOneWidget, reason: label);
@@ -123,12 +109,6 @@ void _expectChipFits(WidgetTester tester, Key chipKey, String label) {
 
 void main() {
   const sizes = [Size(320, 568), Size(360, 640), Size(390, 844)];
-  final packageLabels = <Key, String>{
-    const Key('packages_filter_all'):
-        '전체 패키지 (${exampleStayPackages.length})',
-    for (final c in PackageCategory.values)
-      Key('packages_filter_${c.name}'): c.label,
-  };
   final regionLabels = <Key, String>{
     for (final r in _regions.regions) Key('trail_region_${r.id}'): r.label,
   };
@@ -137,25 +117,6 @@ void main() {
     for (final mode in ObsMode.values) {
       final tag =
           '${size.width.toInt()}x${size.height.toInt()} ${mode.name}';
-
-      testWidgets('packages category chips show full labels at $tag', (
-        tester,
-      ) async {
-        _setSize(tester, size);
-        await _pumpPackages(tester, mode);
-        expect(tester.takeException(), isNull);
-        packageLabels.forEach((k, l) => _expectChipFits(tester, k, l));
-
-        // Selected (inverted) state keeps the full label too and filters.
-        final last = packageLabels.keys.last;
-        await tester.ensureVisible(find.byKey(last));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(last));
-        await tester.pumpAndSettle();
-        expect(tester.widget<ChoiceChip>(find.byKey(last)).selected, isTrue);
-        packageLabels.forEach((k, l) => _expectChipFits(tester, k, l));
-        expect(tester.takeException(), isNull);
-      });
 
       testWidgets('trails region chips show full labels at $tag', (
         tester,
