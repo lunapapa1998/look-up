@@ -22,6 +22,7 @@ class HeritageEat(BaseModel):
     lat: float
     lng: float
     contentId: str
+    imageUrl: str | None = None
 
 
 class CourseSuitability(BaseModel):

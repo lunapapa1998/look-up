@@ -24,6 +24,7 @@ class SnapshotClient extends http.BaseClient {
     if (path == '/api/regions') return _json(await _sortedRegions(query));
 
     final file = switch (path) {
+      '/api/trips' => 'trips.json',
       '/api/suitability' =>
         '${await _region(query)}/suitability-${query['mode']}.json',
       '/api/starlight-forecast' => '${await _region(query)}/starlight.json',

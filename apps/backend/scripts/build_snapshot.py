@@ -34,7 +34,9 @@ from app.suitability.providers.weather import (  # noqa: E402
     WeatherProvider,
     latlng_to_grid,
 )
+from app.suitability.providers.light_pollution import LightPollutionProvider  # noqa: E402
 from app.suitability.service import get_suitability_service  # noqa: E402
+from app.trips import build_trip  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 # How long an older good file may stand in when a source fails this run.
@@ -172,6 +174,10 @@ def look_up_star_spots() -> dict[str, list[dict]]:
     return found
 
 
+def sqm_at(lat: float, lng: float) -> float:
+    return LightPollutionProvider().fetch(lat, lng, "night").evidence["sqmValue"]
+
+
 def slug(sci_name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", sci_name.lower()).strip("-")
 
@@ -297,6 +303,7 @@ class Snapshot:
         place_names = PlaceNames(self.out / "place-names.json")
         courses: set[str] = set()
         species: dict[str, dict] = {}
+        trips: list[dict] = []
         for region in registry.REGIONS:
             print(f"{datetime.now(KST):%H:%M:%S} {region.label}", flush=True)
             base = f"regions/{region.id}"
@@ -327,11 +334,16 @@ class Snapshot:
                 if spots:
                     place_names.apply(spots["spots"], region.label)
                 self.save(name, spots, bool(spots and spots["spots"]), "places")
+            if trails and spots and not trails["degraded"]:
+                trip = build_trip(region, trails, spots, sqm_at)
+                if trip:
+                    trips.append(trip)
             courses |= {c["crsIdx"] for c in (trails or {}).get("courses", [])}
             for spot in (spots or {}).get("spots", []):
                 for bird in (spot.get("birds") or {}).get("topSpecies", []):
                     if bird.get("nameSci"):
                         species[bird["nameSci"]] = bird
+        self.save("trips.json", {"trips": trips}, bool(trips), "places")
         place_names.save()
         print(f"{datetime.now(KST):%H:%M:%S} 코스 {len(courses)}, 새 {len(species)}종", flush=True)
         for crs_idx in sorted(courses):

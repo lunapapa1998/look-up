@@ -104,7 +104,7 @@ def test_happy_path_returns_full_contract() -> None:
     assert set(course["daySuitability"]) == {"score", "label", "status"}
     assert set(course["nightSuitability"]) == {"score", "label", "status"}
     for eat in course["heritageEats"]:
-        assert set(eat) == {"name", "addr", "distanceM", "lat", "lng", "contentId"}
+        assert set(eat) == {"name", "addr", "distanceM", "lat", "lng", "contentId", "imageUrl"}
 
 
 def test_degraded_response_returns_empty_courses() -> None:

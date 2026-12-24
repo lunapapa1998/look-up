@@ -144,6 +144,77 @@ Set<String> computeLabeledSpotIds({
   return labeled;
 }
 
+/// Pins closer than this on screen would cover each other.
+const double kClusterRadius = 36;
+
+/// From this zoom on every pin is shown: spots this close may share almost the
+/// same coordinate and could never be separated by zooming.
+const double kClusterMaxZoom = 14;
+
+/// Greedily groups [spots] that overlap on screen. Walks in stable id order so
+/// groups do not flicker while panning; the selected spot always stays alone.
+List<List<ObservationSpot>> clusterSpots({
+  required List<ObservationSpot> spots,
+  required Offset Function(ObservationSpot spot) screenOffsetOf,
+  String? selectedSpotId,
+}) {
+  final groups = <(Offset, List<ObservationSpot>)>[];
+  for (final spot in [...spots]..sort((a, b) => a.id.compareTo(b.id))) {
+    final offset = screenOffsetOf(spot);
+    final near = spot.id == selectedSpotId
+        ? null
+        : groups
+              .where(
+                (group) =>
+                    group.$2.first.id != selectedSpotId &&
+                    (group.$1 - offset).distance < kClusterRadius,
+              )
+              .firstOrNull;
+    near == null ? groups.add((offset, [spot])) : near.$2.add(spot);
+  }
+  return [for (final group in groups) group.$2];
+}
+
+/// Count bubble standing in for several overlapping spots.
+class SpotClusterMarker extends StatelessWidget {
+  const SpotClusterMarker({super.key, required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '관찰 스팟 $count곳 모아 보기, 누르면 확대',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: kMapPinFill,
+              shape: BoxShape.circle,
+              border: Border.all(color: kMapPinRing, width: 2),
+            ),
+            child: Text(
+              '$count',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: kMapPinRing,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Maps the active spots to flutter_map [Marker]s.
 ///
 /// Pure and side-effect free (no [State] access) so it can be unit tested
@@ -162,8 +233,23 @@ List<Marker> buildObservationMarkers({
   Offset Function(ObservationSpot spot)? screenOffsetOf,
   bool scatterActive = false,
   bool isSample = false,
+  void Function(List<ObservationSpot> spots)? onClusterTap,
 }) {
-  final filtered = filterObservationSpots(spots, activeKinds);
+  final active = filterObservationSpots(spots, activeKinds);
+  final groups =
+      onClusterTap == null || screenOffsetOf == null || zoom >= kClusterMaxZoom
+      ? [
+          for (final spot in active) [spot],
+        ]
+      : clusterSpots(
+          spots: active,
+          screenOffsetOf: screenOffsetOf,
+          selectedSpotId: selectedSpotId,
+        );
+  final filtered = [
+    for (final group in groups)
+      if (group.length == 1) group.single,
+  ];
   final labeledIds = computeLabeledSpotIds(
     spots: filtered,
     zoom: zoom,
@@ -172,7 +258,23 @@ List<Marker> buildObservationMarkers({
     scatterActive: scatterActive,
   );
 
-  return filtered.map((spot) {
+  final clusters = [
+    for (final group in groups)
+      if (group.length > 1)
+        Marker(
+          point: LatLngBounds.fromPoints([
+            for (final spot in group) LatLng(spot.coord.lat, spot.coord.lng),
+          ]).center,
+          width: 44,
+          height: 44,
+          child: SpotClusterMarker(
+            count: group.length,
+            onTap: () => onClusterTap!(group),
+          ),
+        ),
+  ];
+
+  final singles = filtered.map((spot) {
     final showLabel = labeledIds.contains(spot.id);
     return Marker(
       point: LatLng(spot.coord.lat, spot.coord.lng),
@@ -187,7 +289,8 @@ List<Marker> buildObservationMarkers({
         isSample: isSample,
       ),
     );
-  }).toList();
+  });
+  return [...singles, ...clusters];
 }
 
 /// Renders a single observation spot pin: one shared teardrop [MapPin]

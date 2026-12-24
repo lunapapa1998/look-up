@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -399,6 +400,25 @@ class _ObservationMapScreenState extends ConsumerState<ObservationMapScreen> {
     });
   }
 
+  /// Zooms until the tapped cluster's spots separate, keeping them above the
+  /// sheet.
+  void _zoomToCluster(List<ObservationSpot> spots) {
+    final zoom = _mapController.camera.zoom;
+    final fitted = CameraFit.coordinates(
+      coordinates: [
+        for (final spot in spots) LatLng(spot.coord.lat, spot.coord.lng),
+      ],
+      padding: EdgeInsets.fromLTRB(
+        60,
+        140,
+        60,
+        MediaQuery.sizeOf(context).height * kObsSheetPeek + 60,
+      ),
+      maxZoom: kClusterMaxZoom,
+    ).fit(_mapController.camera);
+    _mapController.move(fitted.center, math.max(fitted.zoom, zoom + 1));
+  }
+
   /// Fades the compass/tide-moon overlays out once the sheet is dragged
   /// meaningfully past its [kObsSheetPeek] resting peek, so they never
   /// visually collide with the expanding sheet. [_sheetController] only
@@ -574,6 +594,7 @@ class _ObservationMapScreenState extends ConsumerState<ObservationMapScreen> {
                       ),
                       scatterActive: _scatterSpot != null,
                       isSample: isMapSample,
+                      onClusterTap: _zoomToCluster,
                     ),
                   );
                 },

@@ -24,6 +24,14 @@ def _to_int_via_float(value: object, default: int = 0) -> int:
         return default
 
 
+def _image_url(raw: dict) -> str | None:
+    """Photo that may be cropped: Type1 asks only for credit, Type3 also
+    forbids changes."""
+    if raw.get("cpyrhtDivCd") != "Type1":
+        return None
+    return (raw.get("firstimage") or "").replace("http://", "https://", 1) or None
+
+
 def parse_food_list(payload: dict, top_n: int = 3) -> list[dict]:
     # TourAPI answers "items": "" when nothing matches.
     item = (payload["response"]["body"]["items"] or {}).get("item")
@@ -39,6 +47,7 @@ def parse_food_list(payload: dict, top_n: int = 3) -> list[dict]:
             "lat": float(raw["mapy"]),
             "lng": float(raw["mapx"]),
             "contentId": raw["contentid"],
+            "imageUrl": _image_url(raw),
         }
         for raw in items
         if raw.get("title") and raw.get("mapx") and raw.get("mapy")

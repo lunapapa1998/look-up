@@ -14,7 +14,7 @@ import 'package:lookup/widgets/observation_spot_sheet.dart';
 
 void main() {
   testWidgets(
-    'shows 4 nav destinations with home tab selected initially',
+    'shows 5 nav destinations with home tab selected initially',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -35,7 +35,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(NavigationDestination), findsNWidgets(4));
+      expect(find.byType(NavigationDestination), findsNWidgets(5));
       expect(find.text('홈'), findsWidgets);
       await tester.tap(
         find.descendant(
@@ -92,8 +92,8 @@ void main() {
     // Another screen switching tabs through the provider.
     container.read(appTabIndexProvider.notifier).state = AppTab.diary;
     await tester.pump();
-    expect(navBar().selectedIndex, 3);
-    expect(shellStack().index, 3);
+    expect(navBar().selectedIndex, AppTab.diary);
+    expect(shellStack().index, AppTab.diary);
 
     // Tapping a destination writes the provider.
     await tester.tap(

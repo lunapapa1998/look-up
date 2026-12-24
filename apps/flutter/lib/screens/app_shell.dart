@@ -6,8 +6,9 @@ import 'diary_list_screen.dart';
 import 'home_discovery_screen.dart';
 import 'observation_map_screen.dart';
 import 'trails_catalog_screen.dart';
+import 'trips_screen.dart';
 
-/// Bottom-navigation shell hosting the app's 4 top-level tabs. The selected
+/// Bottom-navigation shell hosting the app's 5 top-level tabs. The selected
 /// tab lives in [appTabIndexProvider] so other screens can switch tabs.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
@@ -27,6 +28,7 @@ class AppShell extends ConsumerWidget {
           ),
           const ObservationMapScreen(),
           const TrailsCatalogScreen(),
+          const TripsScreen(),
           const DiaryListScreen(),
         ],
       ),
@@ -37,6 +39,7 @@ class AppShell extends ConsumerWidget {
           NavigationDestination(icon: Icon(Icons.home), label: '홈'),
           NavigationDestination(icon: Icon(Icons.map), label: '관찰 지도'),
           NavigationDestination(icon: Icon(Icons.radar), label: '발견'),
+          NavigationDestination(icon: Icon(Icons.luggage), label: '1박 2일'),
           NavigationDestination(icon: Icon(Icons.edit_note), label: '내 기록'),
         ],
       ),

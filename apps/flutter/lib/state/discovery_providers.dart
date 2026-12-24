@@ -16,6 +16,7 @@ import '../api/starlight_api.dart';
 import '../api/suitability_api.dart';
 import '../api/tide_api.dart';
 import '../api/trails_api.dart';
+import '../api/trips_api.dart';
 import '../config.dart';
 import '../models/discovery.dart';
 import '../models/observation_map.dart';
@@ -24,6 +25,7 @@ import '../models/species.dart';
 import '../models/starlight_forecast.dart';
 import '../models/tide.dart';
 import '../models/trails.dart';
+import '../models/trip.dart';
 import '../services/location_service.dart';
 import 'sample_data_provider.dart';
 
@@ -169,6 +171,14 @@ final trailsApiProvider = Provider<TrailsApi>((ref) {
   if (!demoFallbackEnabled) return api;
   return FallbackTrailsApi(primary: api, reporter: sampleReporterFor(ref));
 });
+
+final tripsApiProvider = Provider<TripsApi>(
+  (ref) => HttpTripsApi(_apiBaseUrl, client: ref.watch(apiClientProvider)),
+);
+
+final tripsProvider = FutureProvider<List<Trip>>(
+  (ref) => ref.watch(tripsApiProvider).fetchTrips(),
+);
 
 final regionsApiProvider = Provider<RegionsApi>((ref) {
   final api = HttpRegionsApi(_apiBaseUrl, client: ref.watch(apiClientProvider));
