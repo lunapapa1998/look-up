@@ -16,6 +16,15 @@ def _data_go_kr_key() -> str:
     return decoded_key or unquote(os.getenv("DATA_GO_KR_SERVICE_KEY", "").strip())
 
 
+def _kto_key() -> str:
+    """Key for 한국관광공사 services (KorService2, Durunubi).
+
+    The contest form is locked to the key registered at submission, so those
+    calls can be made with that one while other providers use the current key.
+    """
+    return unquote(os.getenv("KTO_SERVICE_KEY", "").strip()) or _data_go_kr_key()
+
+
 @dataclass(frozen=True)
 class WeatherConfig:
     # "data_go_kr" (기상청 단기예보, shares the data.go.kr key) or "kma" (API 허브).
@@ -94,7 +103,7 @@ def get_trails_config() -> TrailsConfig:
         tourapi_base_url=os.getenv(
             "TOURAPI_BASE_URL", "https://apis.data.go.kr/B551011/KorService2"
         ),
-        service_key=_data_go_kr_key(),
+        service_key=_kto_key(),
     )
 
 

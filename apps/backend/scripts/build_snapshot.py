@@ -48,9 +48,12 @@ PLACES_REFRESH = timedelta(hours=20)
 MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
 
 
+KTO_SOURCES = ("두루누비", "국문 관광정보")
+
+
 def secret_forms() -> set[str]:
     forms: set[str] = set()
-    for name in ("DATA_GO_KR_SERVICE_KEY", "KMA_APIHUB_KEY"):
+    for name in ("DATA_GO_KR_SERVICE_KEY", "KTO_SERVICE_KEY", "KMA_APIHUB_KEY"):
         value = os.getenv(name, "").strip()
         if value:
             decoded = unquote(value)
@@ -83,7 +86,8 @@ def reuse_identical_requests() -> None:
 
 def probe_sources() -> dict[str, str]:
     """One request per source: "ok", or a short reason that is safe to publish."""
-    key = config.get_trails_config().service_key
+    keys = {name: config.get_trails_config().service_key for name in KTO_SOURCES}
+    default_key = config.get_tide_config().service_key
     now = datetime.now(KST)
     base = (now - timedelta(minutes=45)).replace(minute=30)
     nx, ny = latlng_to_grid(37.5921, 126.3984)
@@ -116,6 +120,7 @@ def probe_sources() -> dict[str, str]:
     result: dict[str, str] = {}
     with httpx.Client(timeout=15) as client:
         for name, (url, params) in requests.items():
+            key = keys.get(name, default_key)
             if not key:
                 result[name] = "키 없음"
                 continue
@@ -375,6 +380,14 @@ def main() -> int:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sources = probe_sources()
+    if os.getenv("KTO_SERVICE_KEY") and any(sources[name] != "ok" for name in KTO_SOURCES):
+        # Never let a dead contest key take the courses and places down.
+        print("KTO_SERVICE_KEY 사용 불가, 기본 키로 전환:",
+              {name: sources[name] for name in KTO_SOURCES}, flush=True)
+        del os.environ["KTO_SERVICE_KEY"]
+        sources = probe_sources()
+    kto_key = "공모전 등록 키" if os.getenv("KTO_SERVICE_KEY") else "기본 키"
+    print(f"관광공사 API: {kto_key} 사용", flush=True)
     for name, state in sources.items():
         print(f"{name}: {state}", flush=True)
 
@@ -383,6 +396,7 @@ def main() -> int:
     meta = {
         "generatedAt": snapshot.now.isoformat(timespec="seconds"),
         "sources": sources,
+        "ktoKey": kto_key,
         "starSpots": look_up_star_spots(),
         "files": dict(sorted(snapshot.files.items())),
     }

@@ -104,3 +104,18 @@ def test_recent_places_are_reused_unless_forced(
     }
     (tmp_path / "a.json").write_text('{"v": 1}', "utf-8")
     assert snapshot.reuse("a.json") == ({"v": 1} if reused else None)
+
+
+def test_contest_key_is_used_for_kto_services_only(monkeypatch) -> None:
+    from app.suitability import config
+
+    monkeypatch.delenv("DATA_GO_KR_SERVICE_KEY_DECODED", raising=False)
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "new%2Fkey")
+    monkeypatch.setenv("KTO_SERVICE_KEY", "old%2Fkey")
+    assert config.get_trails_config().service_key == "old/key"
+    assert config.get_astronomy_config().service_key == "new/key"
+    assert config.get_tide_config().service_key == "new/key"
+    assert "old/key" in build_snapshot.secret_forms()
+
+    monkeypatch.setenv("KTO_SERVICE_KEY", "")
+    assert config.get_trails_config().service_key == "new/key"

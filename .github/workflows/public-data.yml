@@ -1,5 +1,6 @@
 # 공공데이터 API를 정해진 시각에 호출해 앱이 읽을 JSON을 public-data 브랜치에 올린다.
 # 필요한 Secrets: DATA_GO_KR_SERVICE_KEY
+# 선택: KTO_SERVICE_KEY(공모전에 등록한 키. 있으면 관광공사 API는 이 키로 호출)
 name: public-data
 
 on:
@@ -37,6 +38,7 @@ jobs:
         working-directory: apps/backend
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          KTO_SERVICE_KEY: ${{ secrets.KTO_SERVICE_KEY }}
         run: uv run python scripts/build_snapshot.py "$RUNNER_TEMP/snapshot/v1"
       - name: Publish
         run: |
