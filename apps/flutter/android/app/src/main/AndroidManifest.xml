@@ -2,8 +2,13 @@
     <!-- Required for network access in release builds (debug/profile manifests
          add this automatically, but the release manifest does not). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Location for "내 위치" based observation suitability (geolocator).
+         Without these the permission prompt never appears and the app stays
+         on the Ganghwa fallback coordinates. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
-        android:label="lookup"
+        android:label="위를봐요"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
