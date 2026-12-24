@@ -52,7 +52,7 @@ class _RaisingLightPollutionProvider:
 
 def test_happy_path_assembles_all_three_sources():
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
+        fetch_bird_records=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: [_FOOD_1, _FOOD_2],
     )
@@ -80,11 +80,11 @@ def test_happy_path_assembles_all_three_sources():
 
 
 def test_bird_source_raises_is_absorbed():
-    def raising_fetch_recent_obs(lat, lng):
-        raise Exception("ebird failed")
+    def raising_fetch_bird_records(lat, lng):
+        raise Exception("bird source failed")
 
     service = ObservationMapService(
-        fetch_recent_obs=raising_fetch_recent_obs,
+        fetch_bird_records=raising_fetch_bird_records,
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: [_FOOD_1, _FOOD_2],
     )
@@ -98,7 +98,7 @@ def test_bird_source_raises_is_absorbed():
 
 def test_star_source_raises_is_absorbed():
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
+        fetch_bird_records=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
         light_pollution_provider=_RaisingLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: [_FOOD_1, _FOOD_2],
     )
@@ -115,7 +115,7 @@ def test_heritage_source_raises_is_absorbed():
         raise Exception("tourapi failed")
 
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
+        fetch_bird_records=lambda lat, lng: [_RAW_BIRD_RECORD_1, _RAW_BIRD_RECORD_2],
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=raising_fetch_nearby_food,
     )
@@ -128,14 +128,14 @@ def test_heritage_source_raises_is_absorbed():
 
 
 def test_total_failure_returns_degraded_empty():
-    def raising_fetch_recent_obs(lat, lng):
-        raise Exception("ebird failed")
+    def raising_fetch_bird_records(lat, lng):
+        raise Exception("bird source failed")
 
     def raising_fetch_nearby_food(lat, lng):
         raise Exception("tourapi failed")
 
     service = ObservationMapService(
-        fetch_recent_obs=raising_fetch_recent_obs,
+        fetch_bird_records=raising_fetch_bird_records,
         light_pollution_provider=_RaisingLightPollutionProvider(),
         fetch_nearby_food=raising_fetch_nearby_food,
     )

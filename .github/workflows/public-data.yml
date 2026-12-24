@@ -1,5 +1,5 @@
 # 공공데이터 API를 정해진 시각에 호출해 앱이 읽을 JSON을 public-data 브랜치에 올린다.
-# 필요한 Secrets: DATA_GO_KR_SERVICE_KEY(필수), EBIRD_API_TOKEN(새 관찰 기록)
+# 필요한 Secrets: DATA_GO_KR_SERVICE_KEY
 name: public-data
 
 on:
@@ -35,7 +35,6 @@ jobs:
         working-directory: apps/backend
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
-          EBIRD_API_TOKEN: ${{ secrets.EBIRD_API_TOKEN }}
         run: uv run python scripts/build_snapshot.py "$RUNNER_TEMP/snapshot/v1"
       - name: Publish
         run: |

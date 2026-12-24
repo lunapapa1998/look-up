@@ -40,7 +40,7 @@ MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
 
 def secret_forms() -> set[str]:
     forms: set[str] = set()
-    for name in ("DATA_GO_KR_SERVICE_KEY", "KMA_APIHUB_KEY", "EBIRD_API_TOKEN"):
+    for name in ("DATA_GO_KR_SERVICE_KEY", "KMA_APIHUB_KEY"):
         value = os.getenv(name, "").strip()
         if value:
             decoded = unquote(value)
@@ -99,21 +99,43 @@ def probe_sources() -> dict[str, str]:
                 result[name] = f"HTTP {response.status_code}{detail}" if failed else "ok"
             except httpx.HTTPError as exc:
                 result[name] = type(exc).__name__
-        ebird = config.get_observation_config()
-        if not ebird.ebird_token:
-            result["eBird"] = "키 없음"
-        else:
+        for name, url, params in (
+            ("GBIF 새 관찰 기록", "https://api.gbif.org/v1/occurrence/search", {"limit": 0}),
+            ("위키백과", "https://ko.wikipedia.org/api/rest_v1/page/summary/저어새", {}),
+        ):
+            try:
+                response = client.get(url, params=params, headers={"User-Agent": "look-up-app/1.0"})
+                ok = response.status_code == 200
+                result[name] = "ok" if ok else f"HTTP {response.status_code}"
+            except httpx.HTTPError as exc:
+                result[name] = type(exc).__name__
+    return result
+
+
+def look_up_star_spots() -> dict[str, list[dict]]:
+    """Official TourAPI name/address/coordinates, to check regions/registry.py."""
+    trails = config.get_trails_config()
+    found: dict[str, list[dict]] = {}
+    if not trails.service_key:
+        return found
+    with httpx.Client(timeout=15) as client:
+        for keyword in ("강화천문과학관", "육백마지기", "영양반딧불이", "반디랜드"):
             try:
                 response = client.get(
-                    f"{ebird.ebird_base_url}/data/obs/geo/recent",
-                    headers={"X-eBirdApiToken": ebird.ebird_token},
-                    params={"lat": 37.59, "lng": 126.4, "maxResults": 1},
+                    f"{trails.tourapi_base_url}/searchKeyword2",
+                    params={
+                        "serviceKey": trails.service_key, "MobileOS": "ETC",
+                        "MobileApp": "lookup", "_type": "json", "numOfRows": 5,
+                        "pageNo": 1, "keyword": keyword,
+                    },
                 )
-                ok = response.status_code == 200
-                result["eBird"] = "ok" if ok else f"HTTP {response.status_code}"
-            except httpx.HTTPError as exc:
-                result["eBird"] = type(exc).__name__
-    return result
+                items = response.json()["response"]["body"]["items"]["item"]
+                found[keyword] = [
+                    {k: item.get(k) for k in ("title", "addr1", "mapy", "mapx")} for item in items
+                ]
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                found[keyword] = []
+    return found
 
 
 def slug(sci_name: str) -> str:
@@ -211,6 +233,7 @@ def main() -> int:
     meta = {
         "generatedAt": snapshot.now.isoformat(timespec="seconds"),
         "sources": sources,
+        "starSpots": look_up_star_spots(),
         "files": dict(sorted(snapshot.files.items())),
     }
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")

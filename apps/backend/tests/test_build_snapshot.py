@@ -16,7 +16,6 @@ _spec.loader.exec_module(build_snapshot)
 def test_secret_forms_cover_encoded_and_decoded_key(monkeypatch) -> None:
     monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "a%2Fb%3D")
     monkeypatch.delenv("KMA_APIHUB_KEY", raising=False)
-    monkeypatch.delenv("EBIRD_API_TOKEN", raising=False)
     assert build_snapshot.secret_forms() == {"a%2Fb%3D", "a/b="}
 
 

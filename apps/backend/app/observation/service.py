@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from app.observation import ebird
-from app.observation.ebird import aggregate_by_location
+from app.observation import gbif
+from app.observation.gbif import aggregate_by_location
 from app.regions import registry
 from app.suitability.providers.light_pollution import LightPollutionProvider
 from app.trails import tourapi
@@ -10,11 +10,11 @@ from app.trails import tourapi
 class ObservationMapService:
     def __init__(
         self,
-        fetch_recent_obs=None,
+        fetch_bird_records=None,
         light_pollution_provider=None,
         fetch_nearby_food=None,
     ):
-        self.fetch_recent_obs = fetch_recent_obs or ebird.fetch_recent_obs
+        self.fetch_bird_records = fetch_bird_records or gbif.fetch_season_records
         self.light_pollution_provider = light_pollution_provider or LightPollutionProvider()
         self.fetch_nearby_food = fetch_nearby_food or tourapi.fetch_nearby_food
 
@@ -24,7 +24,7 @@ class ObservationMapService:
             region = registry.nearest(lat, lng)
 
         try:
-            raw = self.fetch_recent_obs(region.center_lat, region.center_lng)
+            raw = self.fetch_bird_records(region.center_lat, region.center_lng)
             if not raw:
                 bird_spots = []
             else:

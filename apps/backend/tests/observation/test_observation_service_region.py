@@ -18,7 +18,7 @@ class _FakeLightPollutionProvider:
 
 def test_region_without_star_spot_omits_star_spot():
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: [],
+        fetch_bird_records=lambda lat, lng: [],
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: [],
     )
@@ -31,7 +31,7 @@ def test_region_without_star_spot_omits_star_spot():
 
 def test_unknown_region_id_falls_back_to_nearest():
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: [],
+        fetch_bird_records=lambda lat, lng: [],
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: [],
     )
@@ -41,12 +41,12 @@ def test_unknown_region_id_falls_back_to_nearest():
     assert result["region"] == "인천 강화군"
 
 
-def test_selected_region_center_drives_ebird_and_food_queries():
+def test_selected_region_center_drives_bird_and_food_queries():
     recent_obs_calls: list[tuple[float, float]] = []
     nearby_food_calls: list[tuple[float, float]] = []
 
     service = ObservationMapService(
-        fetch_recent_obs=lambda lat, lng: (recent_obs_calls.append((lat, lng)), [])[1],
+        fetch_bird_records=lambda lat, lng: (recent_obs_calls.append((lat, lng)), [])[1],
         light_pollution_provider=_FakeLightPollutionProvider(),
         fetch_nearby_food=lambda lat, lng: (nearby_food_calls.append((lat, lng)), [])[1],
     )
