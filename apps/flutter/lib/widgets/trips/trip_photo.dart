@@ -35,6 +35,8 @@ class TripPhoto extends StatelessWidget {
       height: height,
       fit: BoxFit.cover,
       excludeFromSemantics: true,
+      // Web only: the photo server sends no CORS header.
+      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
       errorBuilder: (_, _, _) => fallback,
       frameBuilder: (context, child, frame, _) => frame == null
           ? SizedBox(width: double.infinity, height: height)
