@@ -153,7 +153,12 @@ class TrailsService:
             except Exception:
                 course["nightSuitability"] = None
 
-        return {"region": region.label, "degraded": False, "courses": top}
+        return {
+            "region": region.label,
+            "degraded": False,
+            "courses": top,
+            **self._nearby(region.center_lat, region.center_lng),
+        }
 
 
 def get_default_trails_service() -> TrailsService:

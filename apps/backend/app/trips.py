@@ -14,6 +14,7 @@ from app.species.conservation import lookup_conservation
 from app.suitability.providers.tide_stations import station_in_range
 
 _MAX_FROM_CENTER_KM = 15.0
+_MAX_COURSE_KM = 25.0
 _LEVELS = {1: "쉬움", 2: "보통", 3: "어려움"}
 
 
@@ -42,6 +43,16 @@ def _stop(day: int, time: str, kind: str, title: str, text: str, coord: dict, im
 
 def _place_stop(day: int, time: str, kind: str, place: dict) -> dict:
     return _stop(day, time, kind, place["name"], place["addr"], place, place.get("imageUrl"))
+
+
+def _nearby_course(region: Region, courses: list[dict]) -> dict | None:
+    """Closest course that can simply be walked; "(예약노선)" needs a booking."""
+    def km(course: dict) -> float:
+        start = course["start"]
+        return _haversine_km(region.center_lat, region.center_lng, start["lat"], start["lng"])
+
+    walkable = [c for c in courses if "예약" not in c["name"] and km(c) <= _MAX_COURSE_KM]
+    return min(walkable, key=km, default=None)
 
 
 def _night_stop(region: Region, spots: list[dict], birds: list[dict], course: dict | None,
@@ -73,8 +84,7 @@ def build_trip(region: Region, trails: dict, observation_map: dict,
     ]
     if not birds:
         return None
-    course = next(iter(trails["courses"]), None)
-    around = course or trails
+    course = _nearby_course(region, trails["courses"])
     coastal = station_in_range(region.center_lat, region.center_lng) is not None
 
     bird_spot = max(birds, key=lambda spot: spot["birds"]["speciesCount"])
@@ -87,12 +97,12 @@ def build_trip(region: Region, trails: dict, observation_map: dict,
         text += " 만조 두 시간 전쯤 새가 물가로 모여요."
     stops = [_stop(1, "14:00", "bird", bird_spot["name"], text, bird_spot["coord"])]
 
-    if around.get("heritageEats"):
-        stops.append(_place_stop(1, "18:00", "food", around["heritageEats"][0]))
+    if trails.get("heritageEats"):
+        stops.append(_place_stop(1, "18:00", "food", trails["heritageEats"][0]))
     stops.append(_night_stop(region, spots, birds, course, sqm_at))
-    if around.get("stays"):
-        stops.append(_place_stop(1, "22:00", "stay", around["stays"][0]))
-    attractions = list(around.get("attractions") or [])
+    if trails.get("stays"):
+        stops.append(_place_stop(1, "22:00", "stay", trails["stays"][0]))
+    attractions = list(trails.get("attractions") or [])
     if course:
         hours, minutes = divmod(course["durationMin"], 60)
         duration = f"{hours}시간" + (f" {minutes}분" if minutes else "")

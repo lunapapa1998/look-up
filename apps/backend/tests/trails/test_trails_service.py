@@ -179,7 +179,7 @@ def test_ranks_all_matched_courses_before_slicing_to_top_k():
     result = service.get_trails(37.6, 126.4)
 
     assert gpx_call_count["n"] == 6
-    assert food_call_count["n"] <= 5
+    assert food_call_count["n"] == 5 + 1  # each shown course + the region centre
     assert result["courses"][0]["crsIdx"] == "C5"
 
 

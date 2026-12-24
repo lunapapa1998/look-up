@@ -23,9 +23,9 @@ def test_region_without_star_spot_omits_star_spot():
         fetch_nearby_food=lambda lat, lng: [],
     )
 
-    result = service.get_observation_map(37.6, 126.4, region_id="seosan")
+    result = service.get_observation_map(37.6, 126.4, region_id="suncheon")
 
-    assert result["region"] == "충남 서산시"
+    assert result["region"] == "전남 순천시"
     assert all(spot["kind"] != "star" for spot in result["spots"])
 
 

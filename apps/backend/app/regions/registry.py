@@ -60,7 +60,12 @@ REGIONS: list[Region] = [
         center_lat=36.64,
         center_lng=126.40,
         trail_tokens=["서산"],
-        star_spot=None,
+        star_spot={
+            "id": "star:seosan-ryubangtaek",
+            "name": "류방택천문기상과학관",
+            "lat": 36.7274,
+            "lng": 126.4132,
+        },
     ),
     Region(
         id="suncheon",
@@ -118,6 +123,12 @@ REGIONS: list[Region] = [
         center_lat=37.1837,
         center_lng=128.4617,
         trail_tokens=["영월"],
+        star_spot={
+            "id": "star:yeongwol-byeolmaro",
+            "name": "별마로천문대",
+            "lat": 37.1984,
+            "lng": 128.4868,
+        },
     ),
     Region(
         id="cheorwon",
@@ -142,6 +153,12 @@ REGIONS: list[Region] = [
         center_lat=33.5100,
         center_lng=126.8800,
         trail_tokens=["제주"],
+        star_spot={
+            "id": "star:jeju-starlight",
+            "name": "제주별빛누리공원",
+            "lat": 33.4446,
+            "lng": 126.5492,
+        },
     ),
 ]
 
