@@ -42,7 +42,7 @@ class SuitabilityService:
                     key=key,
                     status="unavailable",
                     sub_score=0,
-                    evidence={"reason": f"provider raised: {exc}"},
+                    evidence={"reason": f"provider raised: {type(exc).__name__}"},
                 )
 
         sub_scores = {key: reading.sub_score for key, reading in readings.items()}

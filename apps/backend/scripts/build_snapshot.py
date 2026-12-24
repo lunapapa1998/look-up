@@ -1,0 +1,223 @@
+"""Build the static data snapshot the Android app reads.
+
+Runs in GitHub Actions (.github/workflows/public-data.yml). It calls the same
+API handlers the FastAPI app serves, once per region, and writes the responses
+as JSON files. Service keys therefore stay in GitHub Secrets: they are never
+inside the APK, the output files, or the logs.
+
+    uv run python scripts/build_snapshot.py OUT_DIR
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import quote, unquote
+
+import httpx
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from app.main import app  # noqa: E402
+from app.regions import registry  # noqa: E402
+from app.suitability import config  # noqa: E402
+from app.suitability.providers.weather import (  # noqa: E402
+    WeatherProvider,
+    latlng_to_grid,
+)
+from app.suitability.service import get_suitability_service  # noqa: E402
+
+KST = timezone(timedelta(hours=9))
+# How long an older good file may stand in when a source fails this run.
+MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
+
+
+def secret_forms() -> set[str]:
+    forms: set[str] = set()
+    for name in ("DATA_GO_KR_SERVICE_KEY", "KMA_APIHUB_KEY", "EBIRD_API_TOKEN"):
+        value = os.getenv(name, "").strip()
+        if value:
+            decoded = unquote(value)
+            forms |= {value, decoded, quote(decoded, safe="")}
+    return forms
+
+
+def probe_sources() -> dict[str, str]:
+    """One request per source: "ok", or a short reason that is safe to publish."""
+    key = config.get_trails_config().service_key
+    now = datetime.now(KST)
+    base = (now - timedelta(minutes=45)).replace(minute=30)
+    nx, ny = latlng_to_grid(37.5921, 126.3984)
+    tour = {"MobileOS": "ETC", "MobileApp": "lookup", "_type": "json", "numOfRows": 1, "pageNo": 1}
+    ymd = now.strftime("%Y%m%d")
+    trails, astro = config.get_trails_config(), config.get_astronomy_config()
+    requests = {
+        "두루누비": (f"{trails.durunubi_base_url}/courseList", tour),
+        "국문 관광정보": (
+            f"{trails.tourapi_base_url}/locationBasedList2",
+            {**tour, "mapX": 126.3984, "mapY": 37.5921, "radius": 5000, "contentTypeId": 39},
+        ),
+        "천문연 출몰시각": (
+            f"{astro.riseset_base_url}/getLCRiseSetInfo",
+            {"locdate": ymd, "longitude": 126.3984, "latitude": 37.5921, "_type": "json"},
+        ),
+        "천문연 월령": (
+            f"{astro.lunph_base_url}/getLunPhInfo",
+            {"solYear": ymd[:4], "solMonth": ymd[4:6], "solDay": ymd[6:], "_type": "json"},
+        ),
+        "해양조사원 조석": (config.get_tide_config().base_url, {"obsCode": "DT_0001"}),
+        "기상청 초단기예보": (
+            f"{config.get_weather_config().data_go_kr_base_url}/getUltraSrtFcst",
+            {
+                "pageNo": 1, "numOfRows": 1, "dataType": "JSON", "nx": nx, "ny": ny,
+                "base_date": base.strftime("%Y%m%d"), "base_time": base.strftime("%H%M"),
+            },
+        ),
+    }
+    result: dict[str, str] = {}
+    with httpx.Client(timeout=15) as client:
+        for name, (url, params) in requests.items():
+            if not key:
+                result[name] = "키 없음"
+                continue
+            try:
+                response = client.get(url, params={"serviceKey": key, **params})
+                body = response.text
+                error = re.search(r"returnAuthMsg>([A-Z_ ]+)<", body) or re.search(
+                    r'"?resultMsg"?[>:"\s]+([A-Z_ ]+)[<"]', body
+                )
+                failed = response.status_code != 200 or "SERVICE ERROR" in body or (
+                    error is not None and not error[1].startswith(("NORMAL", "OK"))
+                )
+                detail = f" {error[1]}" if error else ""
+                result[name] = f"HTTP {response.status_code}{detail}" if failed else "ok"
+            except httpx.HTTPError as exc:
+                result[name] = type(exc).__name__
+        ebird = config.get_observation_config()
+        if not ebird.ebird_token:
+            result["eBird"] = "키 없음"
+        else:
+            try:
+                response = client.get(
+                    f"{ebird.ebird_base_url}/data/obs/geo/recent",
+                    headers={"X-eBirdApiToken": ebird.ebird_token},
+                    params={"lat": 37.59, "lng": 126.4, "maxResults": 1},
+                )
+                ok = response.status_code == 200
+                result["eBird"] = "ok" if ok else f"HTTP {response.status_code}"
+            except httpx.HTTPError as exc:
+                result["eBird"] = type(exc).__name__
+    return result
+
+
+def slug(sci_name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", sci_name.lower()).strip("-")
+
+
+class Snapshot:
+    def __init__(self, out: Path):
+        self.out = out
+        self.now = datetime.now(KST)
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.previous = {}
+        if (out / "meta.json").exists():
+            self.previous = json.loads((out / "meta.json").read_text("utf-8")).get("files", {})
+        self.files: dict[str, str] = {}
+
+    def get(self, path: str, **params) -> dict | None:
+        response = self.client.get(path, params=params)
+        return response.json() if response.status_code == 200 else None
+
+    def save(self, name: str, payload: dict | None, usable: bool, kind: str) -> None:
+        """Write a good payload; otherwise keep the previous file while fresh."""
+        target = self.out / name
+        if payload is not None and usable:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(json.dumps(payload, ensure_ascii=False), "utf-8")
+            self.files[name] = self.now.isoformat(timespec="seconds")
+            return
+        written_at = self.previous.get(name)
+        if written_at and self.now - datetime.fromisoformat(written_at) < MAX_AGE[kind]:
+            self.files[name] = written_at
+        else:
+            target.unlink(missing_ok=True)
+
+    def build(self) -> None:
+        # The server refreshes weather in the background; here we wait for it.
+        get_suitability_service()._providers["environment"] = WeatherProvider()
+        courses: set[str] = set()
+        species: dict[str, dict] = {}
+        for region in registry.REGIONS:
+            base = f"regions/{region.id}"
+            at = {"lat": region.center_lat, "lng": region.center_lng}
+            for mode in ("day", "night"):
+                data = self.get("/api/suitability", mode=mode, **at)
+                # Without weather the score would only reflect light pollution.
+                live = data is not None and any(
+                    layer["key"] == "environment" and layer["status"] in ("live", "approx")
+                    for layer in data["layers"]
+                )
+                self.save(f"{base}/suitability-{mode}.json", data, live, "conditions")
+            sky = self.get("/api/starlight-forecast", **at)
+            self.save(f"{base}/starlight.json", sky, bool(sky) and not sky.get("degraded"), "conditions")
+            tide = self.get("/api/tide/today", **at)
+            self.save(f"{base}/tide.json", tide, bool(tide) and not tide.get("degraded"), "conditions")
+            trails = self.get("/api/trails", region=region.id, **at)
+            self.save(f"{base}/trails.json", trails, bool(trails and trails["courses"]), "places")
+            spots = self.get("/api/observation-map", region=region.id, **at)
+            self.save(f"{base}/observation-map.json", spots, bool(spots and spots["spots"]), "places")
+            courses |= {c["crsIdx"] for c in (trails or {}).get("courses", [])}
+            for spot in (spots or {}).get("spots", []):
+                for bird in (spot.get("birds") or {}).get("topSpecies", []):
+                    if bird.get("nameSci"):
+                        species[bird["nameSci"]] = bird
+        for crs_idx in sorted(courses):
+            data = self.get("/api/trails/detail", crsIdx=crs_idx)
+            self.save(f"trails/{crs_idx}.json", data, bool(data) and not data.get("degraded"), "places")
+        for sci, bird in sorted(species.items()):
+            name = f"species/{slug(sci)}.json"
+            data = self.get("/api/species", sci=sci, ko=bird.get("nameKo"))
+            self.save(name, data, bool(data) and data["source"] != "none", "places")
+
+
+def main() -> int:
+    # httpx logs full request URLs, which carry the service key.
+    logging.disable(logging.CRITICAL)
+    secrets = secret_forms()
+    if os.getenv("GITHUB_ACTIONS"):
+        for value in secrets:
+            print(f"::add-mask::{value}")
+
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    sources = probe_sources()
+    for name, state in sources.items():
+        print(f"{name}: {state}")
+
+    snapshot = Snapshot(out)
+    snapshot.build()
+    meta = {
+        "generatedAt": snapshot.now.isoformat(timespec="seconds"),
+        "sources": sources,
+        "files": dict(sorted(snapshot.files.items())),
+    }
+    (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), "utf-8")
+
+    for path in out.rglob("*.json"):
+        text = path.read_text("utf-8")
+        if any(value in text for value in secrets):
+            path.unlink()
+            print(f"error: {path.name} contained a key and was removed")
+            return 1
+    print(f"{len(snapshot.files)} files")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

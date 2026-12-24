@@ -3,7 +3,7 @@
 Parsing (`parse`) is separated from network I/O (`fetch`) so the fusion logic
 can be unit tested against fixture payloads with zero network calls. `fetch`
 never raises -- config/network/parse failures all degrade to a deterministic
-stub reading with status="stub" so callers never mistake it for real data.
+reading with status="unavailable" -- it never invents tide times.
 """
 
 from __future__ import annotations
@@ -146,29 +146,9 @@ class TideProvider:
             },
         )
 
-    def _stub_reading(self, mode: str, reason: str) -> LayerReading:
-        golden_hours = [
-            {
-                "mode": "day",
-                "label": "낮 · 탐조 골든타임",
-                "timeRange": "14:00 - 17:30",
-                "description": "만조 2시간 전 갯벌 유입 피크 (스텁 데이터)",
-            }
-        ]
-
+    def _unavailable(self, reason: str) -> LayerReading:
         return LayerReading(
-            key=self.key,
-            status="stub",
-            sub_score=_SUB_SCORE,
-            telemetry=[
-                {
-                    "kind": "tide",
-                    "label": "조위 상태",
-                    "value": "만조 16:15 (스텁 데이터)",
-                }
-            ],
-            golden_hours=golden_hours,
-            evidence={"reason": reason},
+            key=self.key, status="unavailable", sub_score=0, evidence={"reason": reason}
         )
 
     def fetch(self, lat: float, lng: float, mode: str) -> LayerReading:
@@ -177,9 +157,7 @@ class TideProvider:
         try:
             config = get_tide_config()
             if not config.service_key or not config.base_url:
-                return self._stub_reading(
-                    mode, "TIDE config missing: service_key/base_url not configured"
-                )
+                return self._unavailable("TIDE config missing: service_key/base_url not configured")
 
             client = self._client
             owns_client = client is None
@@ -200,7 +178,7 @@ class TideProvider:
             now = datetime.now(_KST).replace(tzinfo=None)
             return self.parse(items, mode, now)
         except Exception as exc:  # noqa: BLE001
-            return self._stub_reading(mode, f"KHOA tide request failed: {exc}")
+            return self._unavailable(f"KHOA tide request failed: {type(exc).__name__}")
         finally:
             if owns_client and client is not None:
                 try:

@@ -265,7 +265,7 @@ class AstronomyProvider:
                 key=self.key,
                 status="unavailable",
                 sub_score=0,
-                evidence={"reason": f"KASI astronomy request failed: {exc}"},
+                evidence={"reason": f"KASI astronomy request failed: {type(exc).__name__}"},
             )
         finally:
             if owns_client:

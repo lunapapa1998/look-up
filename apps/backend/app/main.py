@@ -1,10 +1,7 @@
 from fastapi import FastAPI
 
 from app.routers import (
-    auth_kakao,
-    badges,
     observation_map,
-    observations,
     species,
     starlight,
     suitability,
@@ -16,9 +13,6 @@ from app.regions.router import router as regions_router
 
 app = FastAPI()
 
-app.include_router(auth_kakao.router)
-app.include_router(observations.router)
-app.include_router(badges.router)
 app.include_router(species.router)
 app.include_router(suitability.router)
 app.include_router(starlight.router)

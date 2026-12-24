@@ -10,13 +10,15 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from dataclasses import replace
+import json
 import logging
+import math
 from threading import Lock, Thread
 import time
 
 import httpx
 
-from app.suitability.config import get_weather_config
+from app.suitability.config import WeatherConfig, get_weather_config
 from app.suitability.providers.base import LayerReading
 
 _COMPASS_DIRECTIONS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -108,6 +110,110 @@ def _parse_grid_value(text: str, nx: int, ny: int, nx_max: int = _GRID_NX_MAX) -
     if value <= _NO_DATA_THRESHOLD:
         raise ValueError(f"no-data sentinel value: {value!r}")
     return value
+
+
+def latlng_to_grid(lat: float, lng: float) -> tuple[int, int]:
+    """KMA 동네예보 5km Lambert grid cell (nx, ny) for a coordinate."""
+    rad = math.pi / 180.0
+    radius = 6371.00877 / 5.0
+    slat1, slat2 = 30.0 * rad, 60.0 * rad
+    olon, olat = 126.0 * rad, 38.0 * rad
+
+    sn = math.log(math.cos(slat1) / math.cos(slat2)) / math.log(
+        math.tan(math.pi * 0.25 + slat2 * 0.5) / math.tan(math.pi * 0.25 + slat1 * 0.5)
+    )
+    sf = math.tan(math.pi * 0.25 + slat1 * 0.5) ** sn * math.cos(slat1) / sn
+    ro = radius * sf / math.tan(math.pi * 0.25 + olat * 0.5) ** sn
+    ra = radius * sf / math.tan(math.pi * 0.25 + lat * rad * 0.5) ** sn
+    theta = (lng * rad - olon + math.pi) % (2 * math.pi) - math.pi
+    theta *= sn
+    return (
+        int(ra * math.sin(theta) + 43 + 0.5),
+        int(ro - ra * math.cos(theta) + 136 + 0.5),
+    )
+
+
+def parse_ultra_short_forecast(payload: dict) -> dict:
+    """First forecast hour of 초단기예보 (getUltraSrtFcst) as {category: value}."""
+    header = payload["response"]["header"]
+    if header.get("resultCode") != "00":
+        raise ValueError(f"KMA resultCode {header.get('resultCode')}")
+    items = payload["response"]["body"]["items"]["item"]
+    first = min((item["fcstDate"], item["fcstTime"]) for item in items)
+    values = {
+        item["category"]: item["fcstValue"]
+        for item in items
+        if (item["fcstDate"], item["fcstTime"]) == first
+    }
+    missing = [name for name in _GRID_VARS if name not in values]
+    if missing:
+        raise ValueError(f"KMA forecast missing {missing}")
+    return values
+
+
+def _fetch_hub_values(
+    client: httpx.Client, config: WeatherConfig, lat: float, lng: float
+) -> dict:
+    xy_text = _request_text(
+        client,
+        f"{config.kma_base_url}/nph-dfs_xy_lonlat",
+        {"lon": lng, "lat": lat, "help": 1, "authKey": config.kma_api_key},
+    )
+    nx, ny = _parse_xy_response(xy_text)
+
+    # 초단기예보(vsrt): published hourly at :30, forecasts +0~6h. Unlike
+    # 실황(odam) it includes SKY (하늘상태), which the scoring uses as the
+    # cloud/운량 proxy. Use the previous :30 base and the next full hour
+    # as the forecast target -- both confirmed available live.
+    base = (datetime.now(_KST) - timedelta(hours=1)).replace(
+        minute=30, second=0, microsecond=0
+    )
+    tmfc = base.strftime("%Y%m%d%H%M")
+    tmef = (base.replace(minute=0) + timedelta(hours=1)).strftime("%Y%m%d%H00")
+
+    values: dict = {}
+    for var_name in _GRID_VARS:
+        # One request per variable: the grid text layout for a
+        # multi-variable request is ambiguous to parse reliably, so
+        # each variable is fetched (and parsed) independently.
+        grid_text = _request_text(
+            client,
+            f"{config.kma_base_url}/nph-dfs_vsrt_grd",
+            {
+                "tmfc": tmfc,
+                "tmef": tmef,
+                "vars": var_name,
+                "authKey": config.kma_api_key,
+            },
+        )
+        values[var_name] = _parse_grid_value(grid_text, nx, ny)
+    return values
+
+
+def _fetch_data_go_kr_values(
+    client: httpx.Client, config: WeatherConfig, lat: float, lng: float
+) -> dict:
+    nx, ny = latlng_to_grid(lat, lng)
+    # Issued hourly at :30 and served from about :45, so before :45 the newest
+    # available issue is the previous hour's.
+    base = (datetime.now(_KST) - timedelta(minutes=45)).replace(
+        minute=30, second=0, microsecond=0
+    )
+    text = _request_text(
+        client,
+        f"{config.data_go_kr_base_url}/getUltraSrtFcst",
+        {
+            "serviceKey": config.data_go_kr_key,
+            "pageNo": 1,
+            "numOfRows": 60,
+            "dataType": "JSON",
+            "base_date": base.strftime("%Y%m%d"),
+            "base_time": base.strftime("%H%M"),
+            "nx": nx,
+            "ny": ny,
+        },
+    )
+    return parse_ultra_short_forecast(json.loads(text))
 
 
 class WeatherProvider:
@@ -209,19 +315,21 @@ class WeatherProvider:
 
     def fetch(self, lat: float, lng: float, mode: str) -> LayerReading:
         config = get_weather_config()
-        if not config.kma_api_key:
-            return LayerReading(
-                key=self.key,
-                status="unavailable",
-                sub_score=0,
-                evidence={"reason": "KMA_APIHUB_KEY not configured"},
-            )
-        if config.provider != "kma":
+        if config.provider not in ("kma", "data_go_kr"):
             return LayerReading(
                 key=self.key,
                 status="unavailable",
                 sub_score=0,
                 evidence={"reason": f"unsupported weather provider: {config.provider}"},
+            )
+        use_hub = config.provider == "kma"
+        if not (config.kma_api_key if use_hub else config.data_go_kr_key):
+            missing = "KMA_APIHUB_KEY" if use_hub else "DATA_GO_KR_SERVICE_KEY"
+            return LayerReading(
+                key=self.key,
+                status="unavailable",
+                sub_score=0,
+                evidence={"reason": f"{missing} not configured"},
             )
 
         cached = self._fresh_cached(lat, lng, mode)
@@ -234,39 +342,11 @@ class WeatherProvider:
             client = httpx.Client(timeout=_REQUEST_TIMEOUT_SECONDS)
 
         try:
-            xy_text = _request_text(
-                client,
-                f"{config.kma_base_url}/nph-dfs_xy_lonlat",
-                {"lon": lng, "lat": lat, "help": 1, "authKey": config.kma_api_key},
+            values = (
+                _fetch_hub_values(client, config, lat, lng)
+                if use_hub
+                else _fetch_data_go_kr_values(client, config, lat, lng)
             )
-            nx, ny = _parse_xy_response(xy_text)
-
-            # 초단기예보(vsrt): published hourly at :30, forecasts +0~6h. Unlike
-            # 실황(odam) it includes SKY (하늘상태), which the scoring uses as the
-            # cloud/운량 proxy. Use the previous :30 base and the next full hour
-            # as the forecast target -- both confirmed available live.
-            base = (datetime.now(_KST) - timedelta(hours=1)).replace(
-                minute=30, second=0, microsecond=0
-            )
-            tmfc = base.strftime("%Y%m%d%H%M")
-            tmef = (base.replace(minute=0) + timedelta(hours=1)).strftime("%Y%m%d%H00")
-
-            values: dict = {}
-            for var_name in _GRID_VARS:
-                # One request per variable: the grid text layout for a
-                # multi-variable request is ambiguous to parse reliably, so
-                # each variable is fetched (and parsed) independently.
-                grid_text = _request_text(
-                    client,
-                    f"{config.kma_base_url}/nph-dfs_vsrt_grd",
-                    {
-                        "tmfc": tmfc,
-                        "tmef": tmef,
-                        "vars": var_name,
-                        "authKey": config.kma_api_key,
-                    },
-                )
-                values[var_name] = _parse_grid_value(grid_text, nx, ny)
 
             # The KMA measurements are mode-independent. Cache both scored
             # projections from one live payload so day/night switching never
@@ -278,22 +358,24 @@ class WeatherProvider:
             for cached_mode, reading in readings.items():
                 self._remember(lat, lng, cached_mode, reading)
             return readings[mode]
-        except (httpx.HTTPError, ValueError, IndexError) as exc:
-            reason = f"KMA weather request failed: {exc}"
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError) as exc:
+            # Type only: httpx messages embed the request URL, key included.
+            error = type(exc).__name__
+            reason = f"KMA weather request failed: {error}"
             cached = self._cached_fallback(lat, lng, mode, reason)
             if cached is not None:
                 logger.warning(
                     "KMA weather live request failed for lat=%s lng=%s; using cached reading: %s",
                     lat,
                     lng,
-                    exc,
+                    error,
                 )
                 return cached
             logger.warning(
                 "KMA weather unavailable after retries for lat=%s lng=%s: %s",
                 lat,
                 lng,
-                exc,
+                error,
             )
             return LayerReading(
                 key=self.key,

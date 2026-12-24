@@ -101,7 +101,7 @@ def test_day_mode_picks_highest_daytime_high_not_first() -> None:
     assert "07:00" not in entry["description"]
 
 
-def test_fetch_absorbs_client_exception_and_returns_stub(monkeypatch) -> None:
+def test_fetch_failure_is_unavailable_and_invents_no_tide_times(monkeypatch) -> None:
     import app.suitability.providers.tide as tide_module
     from app.suitability.config import TideConfig
 
@@ -117,4 +117,6 @@ def test_fetch_absorbs_client_exception_and_returns_stub(monkeypatch) -> None:
 
     reading = TideProvider(client=_FakeClient()).fetch(37.45, 126.7, "day")
 
-    assert reading.status == "stub"
+    assert reading.status == "unavailable"
+    assert reading.golden_hours == []
+    assert reading.telemetry == []

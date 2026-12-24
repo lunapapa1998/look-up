@@ -1,0 +1,47 @@
+# 공공데이터 API를 정해진 시각에 호출해 앱이 읽을 JSON을 public-data 브랜치에 올린다.
+# 필요한 Secrets: DATA_GO_KR_SERVICE_KEY(필수), EBIRD_API_TOKEN(새 관찰 기록)
+name: public-data
+
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/store-release-prep"]
+    paths: ["apps/backend/**", ".github/workflows/public-data.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: public-data
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Restore previous snapshot
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapshot"
+          if git fetch --depth 1 origin public-data; then
+            git archive FETCH_HEAD | tar x -C "$RUNNER_TEMP/snapshot"
+          fi
+      - name: Call public data APIs
+        working-directory: apps/backend
+        env:
+          DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
+          EBIRD_API_TOKEN: ${{ secrets.EBIRD_API_TOKEN }}
+        run: uv run python scripts/build_snapshot.py "$RUNNER_TEMP/snapshot/v1"
+      - name: Publish
+        run: |
+          cd "$RUNNER_TEMP/snapshot"
+          rm -rf .git && git init -q -b public-data && git add -A
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -qm "data: $(date +'%Y-%m-%d %H:%M KST')"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" public-data

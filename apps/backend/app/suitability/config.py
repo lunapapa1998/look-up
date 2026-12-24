@@ -10,16 +10,31 @@ from dotenv import find_dotenv, load_dotenv
 load_dotenv(find_dotenv())
 
 
+def _data_go_kr_key() -> str:
+    """Decoded data.go.kr key; accepts either the encoded or decoded form."""
+    decoded_key = os.getenv("DATA_GO_KR_SERVICE_KEY_DECODED", "").strip()
+    return decoded_key or unquote(os.getenv("DATA_GO_KR_SERVICE_KEY", "").strip())
+
+
 @dataclass(frozen=True)
 class WeatherConfig:
+    # "data_go_kr" (기상청 단기예보, shares the data.go.kr key) or "kma" (API 허브).
     provider: str
     kma_base_url: str
     kma_api_key: str
+    data_go_kr_base_url: str = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0"
+    data_go_kr_key: str = ""
 
 
 def get_weather_config() -> WeatherConfig:
     return WeatherConfig(
-        provider=os.getenv("WEATHER_PROVIDER", "kma"),
+        provider=os.getenv("WEATHER_PROVIDER")
+        or ("kma" if os.getenv("KMA_APIHUB_KEY") else "data_go_kr"),
+        data_go_kr_base_url=os.getenv(
+            "VILAGE_FCST_BASE_URL",
+            "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0",
+        ),
+        data_go_kr_key=_data_go_kr_key(),
         kma_base_url=os.getenv(
             "KMA_APIHUB_BASE_URL", "https://apihub.kma.go.kr/api/typ01/cgi-bin/url"
         ),
@@ -35,12 +50,16 @@ class AstronomyConfig:
 
 
 def get_astronomy_config() -> AstronomyConfig:
-    decoded_key = os.getenv("DATA_GO_KR_SERVICE_KEY_DECODED", "")
-    service_key = decoded_key if decoded_key else unquote(os.getenv("DATA_GO_KR_SERVICE_KEY", ""))
     return AstronomyConfig(
-        riseset_base_url=os.getenv("KASI_RISESET_BASE_URL", ""),
-        lunph_base_url=os.getenv("KASI_LUNPH_BASE_URL", ""),
-        service_key=service_key,
+        riseset_base_url=os.getenv(
+            "KASI_RISESET_BASE_URL",
+            "https://apis.data.go.kr/B090041/openapi/service/RiseSetInfoService",
+        ),
+        lunph_base_url=os.getenv(
+            "KASI_LUNPH_BASE_URL",
+            "https://apis.data.go.kr/B090041/openapi/service/LunPhInfoService",
+        ),
+        service_key=_data_go_kr_key(),
     )
 
 
@@ -51,14 +70,12 @@ class TideConfig:
 
 
 def get_tide_config() -> TideConfig:
-    decoded_key = os.getenv("DATA_GO_KR_SERVICE_KEY_DECODED", "")
-    service_key = decoded_key if decoded_key else unquote(os.getenv("DATA_GO_KR_SERVICE_KEY", ""))
     return TideConfig(
         base_url=os.getenv(
             "TIDE_API_BASE_URL",
             "https://apis.data.go.kr/1192136/tideFcstHghLw/GetTideFcstHghLwApiService",
         ),
-        service_key=service_key,
+        service_key=_data_go_kr_key(),
     )
 
 
@@ -70,8 +87,6 @@ class TrailsConfig:
 
 
 def get_trails_config() -> TrailsConfig:
-    decoded_key = os.getenv("DATA_GO_KR_SERVICE_KEY_DECODED", "")
-    service_key = decoded_key if decoded_key else unquote(os.getenv("DATA_GO_KR_SERVICE_KEY", ""))
     return TrailsConfig(
         durunubi_base_url=os.getenv(
             "DURUNUBI_BASE_URL", "https://apis.data.go.kr/B551011/Durunubi"
@@ -79,7 +94,7 @@ def get_trails_config() -> TrailsConfig:
         tourapi_base_url=os.getenv(
             "TOURAPI_BASE_URL", "https://apis.data.go.kr/B551011/KorService2"
         ),
-        service_key=service_key,
+        service_key=_data_go_kr_key(),
     )
 
 
