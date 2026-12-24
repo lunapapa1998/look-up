@@ -56,8 +56,9 @@ REGIONS: list[Region] = [
     Region(
         id="seosan",
         label="충남 서산시",
-        center_lat=36.7849,
-        center_lng=126.4503,
+        # 천수만 간월호: the wintering ground, not the city hall.
+        center_lat=36.64,
+        center_lng=126.40,
         trail_tokens=["서산"],
         star_spot=None,
     ),
@@ -103,6 +104,44 @@ REGIONS: list[Region] = [
         center_lng=128.4923,
         trail_tokens=["창녕"],
         star_spot=None,
+    ),
+    Region(
+        id="inje",
+        label="강원 인제군",
+        center_lat=38.0695,
+        center_lng=128.1707,
+        trail_tokens=["인제"],
+    ),
+    Region(
+        id="yeongwol",
+        label="강원 영월군",
+        center_lat=37.1837,
+        center_lng=128.4617,
+        trail_tokens=["영월"],
+    ),
+    Region(
+        id="cheorwon",
+        label="강원 철원군",
+        # 철원평야: cranes winter in the fields around 동송읍.
+        center_lat=38.2300,
+        center_lng=127.2200,
+        trail_tokens=["철원"],
+    ),
+    Region(
+        id="sinan",
+        label="전남 신안군",
+        # 압해도 갯벌
+        center_lat=34.8700,
+        center_lng=126.3100,
+        trail_tokens=["신안"],
+    ),
+    Region(
+        id="jeju",
+        label="제주 제주시",
+        # 하도리 철새도래지
+        center_lat=33.5100,
+        center_lng=126.8800,
+        trail_tokens=["제주"],
     ),
 ]
 

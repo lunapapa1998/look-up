@@ -20,7 +20,7 @@ concurrency:
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     env:
       TZ: Asia/Seoul
       SNAPSHOT_FORCE: ${{ github.event_name != 'schedule' }}

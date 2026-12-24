@@ -150,7 +150,10 @@ def look_up_star_spots() -> dict[str, list[dict]]:
     if not trails.service_key:
         return found
     with httpx.Client(timeout=15) as client:
-        for keyword in ("강화천문과학관", "육백마지기", "영양반딧불이", "반디랜드"):
+        for keyword in (
+            "강화천문과학관", "육백마지기", "영양반딧불이", "반디랜드",
+            "별마로천문대", "제주별빛누리공원", "류방택천문", "순천만천문대", "인제 천문",
+        ):
             try:
                 response = client.get(
                     f"{trails.tourapi_base_url}/searchKeyword2",
@@ -188,7 +191,7 @@ class PlaceNames:
     follow the OpenStreetMap Nominatim policy: one request per second.
     """
 
-    MAX_NEW = 60
+    MAX_NEW = 120
 
     def __init__(self, path: Path):
         self.path = path
