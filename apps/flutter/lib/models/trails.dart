@@ -67,6 +67,11 @@ class HeritageEat {
   }
 }
 
+List<HeritageEat> _places(Object? json) => [
+  for (final e in (json as List<dynamic>? ?? const []))
+    HeritageEat.fromJson(e as Map<String, dynamic>),
+];
+
 class CourseSuitability {
   final int score;
   final String label;
@@ -100,6 +105,10 @@ class TrailCourse {
   final Coordinate end;
   final NightSky nightSky;
   final List<HeritageEat> heritageEats;
+
+  /// TourAPI 관광지 / 숙박 near the course end; same shape as [heritageEats].
+  final List<HeritageEat> attractions;
+  final List<HeritageEat> stays;
   final CourseSuitability? daySuitability;
   final CourseSuitability? nightSuitability;
 
@@ -116,6 +125,8 @@ class TrailCourse {
     required this.end,
     required this.nightSky,
     required this.heritageEats,
+    this.attractions = const [],
+    this.stays = const [],
     required this.daySuitability,
     required this.nightSuitability,
   });
@@ -133,9 +144,9 @@ class TrailCourse {
       start: Coordinate.fromJson(json['start'] as Map<String, dynamic>),
       end: Coordinate.fromJson(json['end'] as Map<String, dynamic>),
       nightSky: NightSky.fromJson(json['nightSky'] as Map<String, dynamic>),
-      heritageEats: (json['heritageEats'] as List)
-          .map((e) => HeritageEat.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      heritageEats: _places(json['heritageEats']),
+      attractions: _places(json['attractions']),
+      stays: _places(json['stays']),
       daySuitability: json['daySuitability'] == null
           ? null
           : CourseSuitability.fromJson(

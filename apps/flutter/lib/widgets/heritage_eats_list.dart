@@ -3,14 +3,19 @@ import 'package:flutter/material.dart';
 import '../models/trails.dart';
 import '../utils/trail_format.dart';
 
-/// Read-only list of nearby heritage restaurants for the course-detail
-/// screen. Renders nothing when [eats] is empty — the caller decides
+/// Read-only list of nearby places (food, attractions, stays) for
+/// the course-detail screen. Renders nothing when [eats] is empty — the caller decides
 /// whether to show this section at all. Rows are not tappable: there is
 /// no onTap callback and no navigation/detail-push behavior.
 class HeritageEatsList extends StatelessWidget {
-  const HeritageEatsList({super.key, required this.eats});
+  const HeritageEatsList({
+    super.key,
+    required this.eats,
+    this.icon = Icons.storefront,
+  });
 
   final List<HeritageEat> eats;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +25,7 @@ class HeritageEatsList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < eats.length; i++) ...[
-          _HeritageEatRow(eat: eats[i]),
+          _HeritageEatRow(eat: eats[i], icon: icon),
           if (i < eats.length - 1) const SizedBox(height: 8),
         ],
       ],
@@ -29,9 +34,10 @@ class HeritageEatsList extends StatelessWidget {
 }
 
 class _HeritageEatRow extends StatelessWidget {
-  const _HeritageEatRow({required this.eat});
+  const _HeritageEatRow({required this.eat, required this.icon});
 
   final HeritageEat eat;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +53,7 @@ class _HeritageEatRow extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.storefront,
+            icon,
             size: 20,
             color: colorScheme.onSurfaceVariant,
           ),

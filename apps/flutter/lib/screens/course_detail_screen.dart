@@ -6,7 +6,7 @@ import '../models/trails.dart';
 import '../state/discovery_providers.dart';
 import '../theme/lookup_colors.dart';
 import '../utils/trail_format.dart';
-import '../widgets/heritage_eats_list.dart';
+import '../widgets/nearby_places_section.dart';
 import '../widgets/night_sky_tag.dart';
 import '../widgets/score_gauge.dart';
 
@@ -52,9 +52,7 @@ class CourseDetailScreen extends StatelessWidget {
             const SizedBox(height: 24),
             _SuitabilitySection(course: course),
             const SizedBox(height: 24),
-            Text('관측 후 들르기 좋은 곳', style: textTheme.titleSmall),
-            const SizedBox(height: 8),
-            HeritageEatsList(eats: course.heritageEats),
+            NearbyPlacesSection(course: course),
           ],
         ),
       ),
@@ -213,7 +211,7 @@ class _SuitabilitySection extends StatelessWidget {
                 ),
                 if (daySuitability.status == 'live')
                   Text(
-                    '실시간',
+                    '오늘 데이터',
                     style: textTheme.labelSmall?.copyWith(
                       color: accentText(context, dayColor),
                       fontSize: 10,
@@ -254,7 +252,7 @@ class _SuitabilitySection extends StatelessWidget {
                 ),
                 if (nightSuitability.status == 'live')
                   Text(
-                    '실시간',
+                    '오늘 데이터',
                     style: textTheme.labelSmall?.copyWith(
                       color: accentText(context, nightColor),
                       fontSize: 10,

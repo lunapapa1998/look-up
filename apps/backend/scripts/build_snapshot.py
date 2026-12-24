@@ -38,6 +38,11 @@ from app.suitability.service import get_suitability_service  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
 # How long an older good file may stand in when a source fails this run.
+# Places, courses and species change slowly, so a run reuses files younger than
+# this. Together with the 3-hourly schedule it keeps every service far below the
+# 1,000 calls a day of a development key. Pushes and manual runs set
+# SNAPSHOT_FORCE=true to fetch everything.
+PLACES_REFRESH = timedelta(hours=20)
 MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
 
 
@@ -242,6 +247,28 @@ class Snapshot:
         response = self.client.get(path, params=params)
         return response.json() if response.status_code == 200 else None
 
+    def reuse(self, name: str) -> dict | None:
+        """The previous file, if it is recent enough not to ask again."""
+        written_at = self.previous.get(name)
+        if os.getenv("SNAPSHOT_FORCE") == "true" or not written_at:
+            return None
+        if self.now - datetime.fromisoformat(written_at) > PLACES_REFRESH:
+            return None
+        self.files[name] = written_at
+        return json.loads((self.out / name).read_text("utf-8"))
+
+    def refresh_scores(self, name: str, trails: dict) -> None:
+        """Reused courses still get today's score for the featured one."""
+        course = trails["courses"][0]
+        for mode in ("day", "night"):
+            data = self.get("/api/suitability", mode=mode, **course["end"])
+            course[f"{mode}Suitability"] = data and {
+                "score": data["score"],
+                "label": data["label"],
+                "status": "approx" if data["degraded"] else "live",
+            }
+        (self.out / name).write_text(json.dumps(trails, ensure_ascii=False), "utf-8")
+
     def save(self, name: str, payload: dict | None, usable: bool, kind: str) -> None:
         """Write a good payload; otherwise keep the previous file while fresh."""
         target = self.out / name
@@ -281,12 +308,20 @@ class Snapshot:
             self.save(f"{base}/starlight.json", sky, bool(sky) and not sky.get("degraded"), "conditions")
             tide = self.get("/api/tide/today", **at)
             self.save(f"{base}/tide.json", tide, bool(tide) and not tide.get("degraded"), "conditions")
-            trails = self.get("/api/trails", region=region.id, **at)
-            self.save(f"{base}/trails.json", trails, bool(trails and trails["courses"]), "places")
-            spots = self.get("/api/observation-map", region=region.id, **at)
-            if spots:
-                place_names.apply(spots["spots"], region.label)
-            self.save(f"{base}/observation-map.json", spots, bool(spots and spots["spots"]), "places")
+            name = f"{base}/trails.json"
+            trails = self.reuse(name)
+            if trails:
+                self.refresh_scores(name, trails)
+            else:
+                trails = self.get("/api/trails", region=region.id, **at)
+                self.save(name, trails, bool(trails and trails["courses"]), "places")
+            name = f"{base}/observation-map.json"
+            spots = self.reuse(name)
+            if not spots:
+                spots = self.get("/api/observation-map", region=region.id, **at)
+                if spots:
+                    place_names.apply(spots["spots"], region.label)
+                self.save(name, spots, bool(spots and spots["spots"]), "places")
             courses |= {c["crsIdx"] for c in (trails or {}).get("courses", [])}
             for spot in (spots or {}).get("spots", []):
                 for bird in (spot.get("birds") or {}).get("topSpecies", []):
@@ -295,10 +330,15 @@ class Snapshot:
         place_names.save()
         print(f"{datetime.now(KST):%H:%M:%S} 코스 {len(courses)}, 새 {len(species)}종", flush=True)
         for crs_idx in sorted(courses):
+            name = f"trails/{crs_idx}.json"
+            if self.reuse(name):
+                continue
             data = self.get("/api/trails/detail", crsIdx=crs_idx)
-            self.save(f"trails/{crs_idx}.json", data, bool(data) and not data.get("degraded"), "places")
+            self.save(name, data, bool(data) and not data.get("degraded"), "places")
         for sci, bird in sorted(species.items()):
             name = f"species/{slug(sci)}.json"
+            if self.reuse(name):
+                continue
             data = self.get("/api/species", sci=sci, ko=bird.get("nameKo"))
             # "none" still carries the conservation grade, so keep it unless an
             # earlier run already found the article.

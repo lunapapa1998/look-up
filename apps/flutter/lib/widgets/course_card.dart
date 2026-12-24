@@ -310,7 +310,7 @@ class _ObservationPanel extends StatelessWidget {
                 ),
               if (suitability != null)
                 Text(
-                  suitability!.status == 'live' ? '실시간' : '참고값',
+                  suitability!.status == 'live' ? '오늘 데이터' : '참고값',
                   style: text.bodySmall,
                 ),
             ],

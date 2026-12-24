@@ -6,7 +6,7 @@ import '../../models/trails.dart';
 import '../../state/discovery_providers.dart';
 import '../../theme/lookup_colors.dart';
 import '../../utils/trail_format.dart';
-import '../heritage_eats_list.dart';
+import '../nearby_places_section.dart';
 import '../night_sky_tag.dart';
 import '../score_gauge.dart';
 
@@ -63,8 +63,7 @@ class TrailSpotDetail extends ConsumerWidget {
         const SizedBox(height: 8),
         NightSkyTag(nightSky: course.nightSky, large: true),
         const SizedBox(height: 24),
-        HeritageEatsList(eats: course.heritageEats),
-        const SizedBox(height: 24),
+        NearbyPlacesSection(course: course),
         _TrailSuitabilitySection(course: course),
         // Phase 3 appends rich durunubi detail below this line
         trailDetailAsync.when(
@@ -325,7 +324,7 @@ class _TrailSuitabilitySection extends ConsumerWidget {
             ),
             if (daySuitability.status == 'live')
               Text(
-                '실시간',
+                '오늘 데이터',
                 style: textTheme.labelSmall?.copyWith(
                   color: accentText(context, dayColor),
                   fontSize: 10,
@@ -364,7 +363,7 @@ class _TrailSuitabilitySection extends ConsumerWidget {
             ),
             if (nightSuitability.status == 'live')
               Text(
-                '실시간',
+                '오늘 데이터',
                 style: textTheme.labelSmall?.copyWith(
                   color: accentText(context, nightColor),
                   fontSize: 10,

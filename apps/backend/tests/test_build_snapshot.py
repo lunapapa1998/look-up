@@ -88,3 +88,19 @@ def test_identical_requests_are_sent_once_but_failures_are_retried(monkeypatch) 
     assert len([url for url in sent if "page=1" in url]) == 1
     assert len([url for url in sent if "page=2" in url]) == 1
     assert len([url for url in sent if "bad" in url]) == 2
+
+
+@pytest.mark.parametrize(
+    ("age_hours", "force", "reused"),
+    [(3, "false", True), (21, "false", False), (3, "true", False)],
+)
+def test_recent_places_are_reused_unless_forced(
+    tmp_path, monkeypatch, age_hours, force, reused
+) -> None:
+    monkeypatch.setenv("SNAPSHOT_FORCE", force)
+    snapshot = build_snapshot.Snapshot(tmp_path)
+    snapshot.previous = {
+        "a.json": (snapshot.now - timedelta(hours=age_hours)).isoformat()
+    }
+    (tmp_path / "a.json").write_text('{"v": 1}', "utf-8")
+    assert snapshot.reuse("a.json") == ({"v": 1} if reused else None)

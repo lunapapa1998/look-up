@@ -43,6 +43,8 @@ class TrailCourse(BaseModel):
     end: Coordinate
     nightSky: NightSky
     heritageEats: list[HeritageEat]
+    attractions: list[HeritageEat] = []
+    stays: list[HeritageEat] = []
     daySuitability: CourseSuitability | None
     nightSuitability: CourseSuitability | None
 

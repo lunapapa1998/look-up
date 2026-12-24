@@ -93,6 +93,8 @@ def test_happy_path_returns_full_contract() -> None:
         "end",
         "nightSky",
         "heritageEats",
+        "attractions",
+        "stays",
         "daySuitability",
         "nightSuitability",
     }

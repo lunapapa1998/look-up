@@ -102,7 +102,7 @@ void main() {
           expect(textColor('64 / 100'), isNot(_nightAccent));
         }
         // Provenance copy unchanged.
-        expect(find.text('실시간'), findsOneWidget);
+        expect(find.text('오늘 데이터'), findsOneWidget);
         expect(find.text('참고값'), findsOneWidget);
       },
     );

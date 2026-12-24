@@ -35,10 +35,16 @@ class TrailsService:
         fetch_nearby_food=None,
         light_pollution_provider=None,
         suitability_service=None,
+        fetch_nearby_attractions=None,
+        fetch_nearby_stays=None,
     ):
         self.fetch_courses = fetch_courses or durunubi.fetch_courses
         self.fetch_gpx_endpoints = fetch_gpx_endpoints or durunubi.fetch_gpx_endpoints
         self.fetch_nearby_food = fetch_nearby_food or tourapi.fetch_nearby_food
+        self.fetch_nearby_attractions = (
+            fetch_nearby_attractions or tourapi.fetch_nearby_attractions
+        )
+        self.fetch_nearby_stays = fetch_nearby_stays or tourapi.fetch_nearby_stays
         self.light_pollution_provider = light_pollution_provider or LightPollutionProvider()
         self.suitability_service = suitability_service or get_suitability_service()
 
@@ -104,10 +110,15 @@ class TrailsService:
 
         for index, course in enumerate(top):
             end = course["end"]
-            try:
-                course["heritageEats"] = self.fetch_nearby_food(end["lat"], end["lng"])
-            except Exception:
-                course["heritageEats"] = []
+            for field, fetch in (
+                ("heritageEats", self.fetch_nearby_food),
+                ("attractions", self.fetch_nearby_attractions),
+                ("stays", self.fetch_nearby_stays),
+            ):
+                try:
+                    course[field] = fetch(end["lat"], end["lng"])
+                except Exception:
+                    course[field] = []
 
             if index != 0:
                 continue

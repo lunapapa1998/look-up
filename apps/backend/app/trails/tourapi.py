@@ -5,6 +5,12 @@ import httpx
 from app.suitability.config import get_trails_config
 
 
+# TourAPI contentTypeId
+ATTRACTION = 12
+STAY = 32
+FOOD = 39
+
+
 def _to_int_via_float(value: object, default: int = 0) -> int:
     try:
         return int(float(value))  # type: ignore[arg-type]
@@ -33,14 +39,16 @@ def parse_food_list(payload: dict, top_n: int = 3) -> list[dict]:
     return foods[:top_n]
 
 
-def fetch_nearby_food(
+def fetch_nearby_places(
     lat: float,
     lng: float,
     client: httpx.Client | None = None,
     radius: int = 5000,
     rows: int = 10,
     top_n: int = 3,
+    content_type: int = FOOD,
 ) -> list[dict]:
+    """Nearest TourAPI places of one [content_type], closest first."""
     config = get_trails_config()
     if not config.tourapi_base_url or not config.service_key:
         return []
@@ -61,7 +69,7 @@ def fetch_nearby_food(
                 "mapX": lng,
                 "mapY": lat,
                 "radius": radius,
-                "contentTypeId": 39,
+                "contentTypeId": content_type,
                 "arrange": "E",
             },
         )
@@ -72,3 +80,14 @@ def fetch_nearby_food(
     finally:
         if owns_client:
             client.close()
+
+
+fetch_nearby_food = fetch_nearby_places
+
+
+def fetch_nearby_attractions(lat: float, lng: float) -> list[dict]:
+    return fetch_nearby_places(lat, lng, radius=10000, content_type=ATTRACTION)
+
+
+def fetch_nearby_stays(lat: float, lng: float) -> list[dict]:
+    return fetch_nearby_places(lat, lng, radius=10000, content_type=STAY)
