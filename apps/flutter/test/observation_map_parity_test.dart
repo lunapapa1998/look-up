@@ -807,7 +807,7 @@ void main() {
         await _pumpTrailMapScreen(tester);
         await tester.pump();
 
-        expect(find.textContaining('점'), findsNothing);
+        expect(find.textContaining(RegExp(r'\d+점')), findsNothing);
         expect(find.textContaining('적합도'), findsNothing);
       },
     );
@@ -874,7 +874,7 @@ void main() {
 
         expect(find.byKey(const Key('obsmap_tide_text')), findsOneWidget);
         expect(find.byKey(const Key('obsmap_moon_text')), findsOneWidget);
-        expect(find.textContaining('점'), findsNothing);
+        expect(find.textContaining(RegExp(r'\d+점')), findsNothing);
         expect(find.textContaining('적합도'), findsNothing);
       },
     );

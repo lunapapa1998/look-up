@@ -153,7 +153,7 @@ void main() {
 
       expect(find.text('낮 적합도'), findsOneWidget);
       expect(find.text('밤 적합도'), findsOneWidget);
-      expect(find.text('꽃게와낙지 등 인근 노포 2곳'), findsOneWidget);
+      expect(find.text('꽃게와낙지 등 인근 음식점 2곳'), findsOneWidget);
 
       final featuredCard = tester.widget<Card>(
         find.descendant(

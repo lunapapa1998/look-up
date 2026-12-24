@@ -679,7 +679,7 @@ void main() {
 
     expect(find.text(keepAll(homeGreetingTitle)), findsOneWidget);
     expect(find.text(keepAll(homeGreetingDescription)), findsOneWidget);
-    expect(homeGreetingTitle, '오늘은 하늘을 보기 좋은 날이에요.');
+    expect(homeGreetingTitle, '오늘, 고개를 들어볼까요?');
     expect(
       homeGreetingDescription,
       '갯벌을 찾은 새부터 밤하늘의 별까지, 오늘의 관찰을 시작해 보세요.',

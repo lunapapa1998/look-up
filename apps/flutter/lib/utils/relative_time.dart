@@ -14,7 +14,8 @@ String formatRelativeTime(String obsDt, DateTime now) {
   return '${diff.inDays}일 전';
 }
 
-/// Formats [obsDt] as an absolute observed date/time (오늘/어제/N월 N일),
+/// Formats [obsDt] as an absolute observed date/time (오늘/어제/N월 N일,
+/// with the year when it is not this year),
 /// falling back to the raw string when unparsable or in the future.
 String formatObservedAt(String obsDt, DateTime now) {
   final parsed = DateTime.tryParse(obsDt);
@@ -38,7 +39,8 @@ String formatObservedAt(String obsDt, DateTime now) {
   } else if (dayDiff == 1) {
     datePart = '어제';
   } else {
-    datePart = '${localParsed.month}월 ${localParsed.day}일';
+    final year = localParsed.year == now.year ? '' : '${localParsed.year}년 ';
+    datePart = '$year${localParsed.month}월 ${localParsed.day}일';
   }
 
   return hasTime ? '$datePart $timePart' : datePart;

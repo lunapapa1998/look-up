@@ -256,7 +256,7 @@ class _ObservationCard extends StatelessWidget {
               Icon(Icons.sensors, color: colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
               Text(
-                '최근 관측 정보',
+                '관측 기록',
                 style: textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -271,7 +271,7 @@ class _ObservationCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'eBird 관측',
+                    'GBIF 기록',
                     style: textTheme.labelSmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                     ),

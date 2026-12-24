@@ -17,10 +17,11 @@ import '../widgets/night_sky_tag.dart';
 import '../widgets/sample_data_notice.dart';
 import '../widgets/score_gauge.dart';
 import '../widgets/tonight_sky_section.dart';
+import 'about_screen.dart';
 
 /// Home page title (UI finishing pass, 2026-10-31). Rendered through
 /// [keepAll] so lines only break between words.
-const String homeGreetingTitle = '오늘은 하늘을 보기 좋은 날이에요.';
+const String homeGreetingTitle = '오늘, 고개를 들어볼까요?';
 
 /// Home page description under [homeGreetingTitle].
 const String homeGreetingDescription =
@@ -186,6 +187,15 @@ class _HomeDiscoveryScreenState extends ConsumerState<HomeDiscoveryScreen>
                       ],
                     ),
                   ),
+                ),
+                IconButton(
+                  tooltip: '앱 정보',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AboutScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.info_outline),
                 ),
               ],
             ),

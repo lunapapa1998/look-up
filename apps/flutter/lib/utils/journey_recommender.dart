@@ -13,9 +13,9 @@ class JourneyRecommendation {
 
 /// Picks today's suggested spot from already-loaded observation-map data.
 ///
-/// - Day: the bird spot with the most recorded species (eBird data, which
-///   the backend fetches with a 14-day window); ties go to the most recent
-///   observation (`mostRecentObsDt` is 'YYYY-MM-DD HH:mm', so string order
+/// - Day: the bird spot with the most recorded species (GBIF records from
+///   around this time of year); ties go to the most recent
+///   observation (`mostRecentObsDt` is 'YYYY-MM-DD', so string order
 ///   is time order).
 /// - Night: the star spot with the highest SQM (light-pollution reference
 ///   data).
@@ -46,7 +46,7 @@ JourneyRecommendation? recommendJourneySpot(
       return JourneyRecommendation(
         spot: best,
         reason:
-            '최근 14일 시민과학 데이터(eBird) 기준 ${best.birds!.speciesCount}종 기록',
+            '최근 5년간 이맘때 ${best.birds!.speciesCount}종 기록 · GBIF',
       );
     case ObsMode.night:
       ObservationSpot? best;

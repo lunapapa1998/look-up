@@ -193,7 +193,7 @@ class ObservationSpotSheet extends StatelessWidget {
                             const SizedBox(height: 4),
                             Text(
                               '조류 ${_countKind('bird')} · 별 ${_countKind('star')} · '
-                              '노포 ${_countKind('heritage')}',
+                              '음식점 ${_countKind('heritage')}',
                               style: textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),

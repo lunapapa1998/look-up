@@ -40,3 +40,30 @@ def test_usable_payload_is_written(tmp_path) -> None:
 
 def test_slug() -> None:
     assert build_snapshot.slug("Platalea minor") == "platalea-minor"
+
+
+def test_area_name_uses_the_two_most_local_korean_parts() -> None:
+    address = {"county": "강화군", "town": "하점면", "village": "신봉리", "country": "대한민국"}
+    assert build_snapshot.area_name(address) == "하점면 신봉리 일대"
+    assert build_snapshot.area_name({"city": "강화군"}) == "강화군 일대"
+    assert build_snapshot.area_name({"city": "Seoul"}) is None
+
+
+def test_place_names_replace_ids_and_stay_unique(tmp_path) -> None:
+    path = tmp_path / "place-names.json"
+    path.write_text(json.dumps({"37.100,126.100": "하점면 신봉리 일대"}), "utf-8")
+    names = build_snapshot.PlaceNames(path)
+    names.MAX_NEW = 0
+
+    def spot(name: str, lat: float) -> dict:
+        return {"kind": "bird", "name": name, "coord": {"lat": lat, "lng": 126.1}}
+
+    spots = [spot("L123", 37.1), spot("Some place", 37.1), spot("동막해변", 37.2), spot("L9", 37.3)]
+    names.apply(spots, "인천 강화군")
+
+    assert [s["name"] for s in spots] == [
+        "하점면 신봉리 일대",
+        "하점면 신봉리 일대 2",
+        "동막해변",
+        "강화군 관찰 지점",
+    ]

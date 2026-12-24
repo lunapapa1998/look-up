@@ -15,6 +15,8 @@ import logging
 import os
 import re
 import sys
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote, unquote
@@ -26,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app  # noqa: E402
 from app.regions import registry  # noqa: E402
+from app.species.wikipedia import _USER_AGENT  # noqa: E402
 from app.suitability import config  # noqa: E402
 from app.suitability.providers.weather import (  # noqa: E402
     WeatherProvider,
@@ -104,7 +107,7 @@ def probe_sources() -> dict[str, str]:
             ("위키백과", "https://ko.wikipedia.org/api/rest_v1/page/summary/저어새", {}),
         ):
             try:
-                response = client.get(url, params=params, headers={"User-Agent": "look-up-app/1.0"})
+                response = client.get(url, params=params, headers={"User-Agent": _USER_AGENT})
                 ok = response.status_code == 200
                 result[name] = "ok" if ok else f"HTTP {response.status_code}"
             except httpx.HTTPError as exc:
@@ -142,6 +145,66 @@ def slug(sci_name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", sci_name.lower()).strip("-")
 
 
+def area_name(address: dict) -> str | None:
+    """'하점면 신봉리 일대' from a Nominatim address, or None without Hangul."""
+    wide = next((address[k] for k in ("town", "suburb", "borough", "county", "city") if k in address), "")
+    near = next((address[k] for k in ("village", "quarter", "neighbourhood", "hamlet") if k in address), "")
+    parts = [part for part in dict.fromkeys((wide, near)) if re.search("[가-힣]", part)]
+    return f"{' '.join(parts)} 일대" if parts else None
+
+
+class PlaceNames:
+    """Korean area names for bird spots whose record has only an ID or English.
+
+    Names are kept in the snapshot, so each coordinate is asked once. New ones
+    follow the OpenStreetMap Nominatim policy: one request per second.
+    """
+
+    MAX_NEW = 60
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.names: dict[str, str | None] = (
+            json.loads(path.read_text("utf-8")) if path.exists() else {}
+        )
+        self.asked = 0
+
+    def look_up(self, lat: float, lng: float) -> str | None:
+        key = f"{lat:.3f},{lng:.3f}"
+        if key not in self.names and self.asked < self.MAX_NEW:
+            self.asked += 1
+            time.sleep(1.1)
+            try:
+                response = httpx.get(
+                    "https://nominatim.openstreetmap.org/reverse",
+                    params={"lat": lat, "lon": lng, "format": "jsonv2", "zoom": 16, "accept-language": "ko"},
+                    headers={"User-Agent": _USER_AGENT},
+                    timeout=10,
+                )
+                response.raise_for_status()
+                self.names[key] = area_name(response.json().get("address", {}))
+            except (httpx.HTTPError, ValueError):
+                return None  # not remembered: ask again next run
+        return self.names.get(key)
+
+    def apply(self, spots: list[dict], region_label: str) -> None:
+        used: Counter[str] = Counter()
+        for spot in spots:
+            if spot["kind"] != "bird":
+                continue
+            if not re.search("[가-힣]", spot["name"]):
+                spot["name"] = (
+                    self.look_up(spot["coord"]["lat"], spot["coord"]["lng"])
+                    or f"{region_label.split()[-1]} 관찰 지점"
+                )
+            used[spot["name"]] += 1
+            if used[spot["name"]] > 1:
+                spot["name"] += f" {used[spot['name']]}"
+
+    def save(self) -> None:
+        self.path.write_text(json.dumps(self.names, ensure_ascii=False), "utf-8")
+
+
 class Snapshot:
     def __init__(self, out: Path):
         self.out = out
@@ -176,6 +239,7 @@ class Snapshot:
         center = registry.REGIONS[0]
         regions = self.get("/api/regions", lat=center.center_lat, lng=center.center_lng)
         self.save("regions.json", regions, regions is not None, "places")
+        place_names = PlaceNames(self.out / "place-names.json")
         courses: set[str] = set()
         species: dict[str, dict] = {}
         for region in registry.REGIONS:
@@ -196,12 +260,15 @@ class Snapshot:
             trails = self.get("/api/trails", region=region.id, **at)
             self.save(f"{base}/trails.json", trails, bool(trails and trails["courses"]), "places")
             spots = self.get("/api/observation-map", region=region.id, **at)
+            if spots:
+                place_names.apply(spots["spots"], region.label)
             self.save(f"{base}/observation-map.json", spots, bool(spots and spots["spots"]), "places")
             courses |= {c["crsIdx"] for c in (trails or {}).get("courses", [])}
             for spot in (spots or {}).get("spots", []):
                 for bird in (spot.get("birds") or {}).get("topSpecies", []):
                     if bird.get("nameSci"):
                         species[bird["nameSci"]] = bird
+        place_names.save()
         for crs_idx in sorted(courses):
             data = self.get("/api/trails/detail", crsIdx=crs_idx)
             self.save(f"trails/{crs_idx}.json", data, bool(data) and not data.get("degraded"), "places")

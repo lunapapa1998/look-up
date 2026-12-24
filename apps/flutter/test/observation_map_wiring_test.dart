@@ -180,7 +180,7 @@ void main() {
       await tester.tap(find.byKey(const Key('obsmap_spot_item_bird-001')));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('조류 12종 관측'), findsOneWidget);
+      expect(find.textContaining('조류 12종 기록'), findsOneWidget);
       // findsWidgets, not findsOneWidget: spec 019 switches the bird scatter
       // from count-based to species-based, so every species in topSpecies
       // ("저어새" and "검은머리물떼새" both) now gets its own on-map scatter
@@ -205,8 +205,8 @@ void main() {
       await tester.tap(find.byKey(const Key('obsmap_spot_item_bird-001')));
       await tester.pumpAndSettle();
 
-      expect(find.text('커뮤니티 관측'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'\d+일 전')), findsOneWidget);
+      expect(find.text('GBIF 기록'), findsOneWidget);
+      expect(find.textContaining('최근 5년 기록 기준'), findsOneWidget);
       expect(find.textContaining('실시간'), findsNothing);
       expect(
         find.textContaining(RegExp('live', caseSensitive: false)),
@@ -222,7 +222,7 @@ void main() {
       await tester.tap(find.byKey(const Key('obsmap_spot_item_bird-001')));
       await tester.pumpAndSettle();
 
-      expect(find.text('not-a-date'), findsOneWidget);
+      expect(find.textContaining('not-a-date'), findsOneWidget);
     },
   );
 

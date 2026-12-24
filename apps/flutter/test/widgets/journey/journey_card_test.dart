@@ -89,7 +89,7 @@ void main() {
     expect(find.text(keepAll('참고 지표 · 다음 관찰 시간 14:00')), findsOneWidget);
     expect(find.text(keepAll('강화도 동막갯벌')), findsOneWidget);
     expect(
-      find.text(keepAll('최근 14일 시민과학 데이터(eBird) 기준 12종 기록')),
+      find.text(keepAll('최근 5년간 이맘때 12종 기록 · GBIF')),
       findsOneWidget,
     );
     expect(find.text(keepAll('관찰한 새를 내 기록에 남겨요')), findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
   ) async {
     await _pumpCard(tester);
 
-    const detail = '최근 14일 시민과학 데이터(eBird) 기준 12종 기록';
+    const detail = '최근 5년간 이맘때 12종 기록 · GBIF';
     final detailText = tester.widget<Text>(find.text(keepAll(detail)));
     expect(detailText.data, contains(kWordJoiner));
     expect(detailText.data!.replaceAll(kWordJoiner, ''), detail);
@@ -130,7 +130,7 @@ void main() {
       find.text(keepAll('관찰한 별·천체를 내 기록에 남겨요')),
       findsOneWidget,
     );
-    expect(find.textContaining(keepAll('eBird')), findsNothing);
+    expect(find.textContaining(keepAll('GBIF')), findsNothing);
   });
 
   testWidgets('step 1 calls onConditionsTap', (tester) async {

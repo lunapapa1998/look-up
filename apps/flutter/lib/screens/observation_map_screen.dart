@@ -82,7 +82,7 @@ class _ObservationMapScreenState extends ConsumerState<ObservationMapScreen> {
   static const _layerLabels = {
     'bird': '조류',
     'star': '별',
-    'heritage': '노포',
+    'heritage': '음식점',
     'trail': '탐방로',
   };
   static const _sheetMidSnap = 0.45;

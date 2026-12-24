@@ -171,7 +171,7 @@ class CourseCard extends StatelessWidget {
                       if (course.heritageEats.isNotEmpty) ...[
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          '${course.heritageEats.first.name} 등 인근 노포 '
+                          '${course.heritageEats.first.name} 등 인근 음식점 '
                           '${course.heritageEats.length}곳',
                           style: text.bodySmall,
                         ),

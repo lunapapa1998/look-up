@@ -13,9 +13,11 @@ from datetime import date
 
 import httpx
 
+# Wikimedia rejects clients without a descriptive User-Agent.
+from app.species.wikipedia import _USER_AGENT
+
 _OCCURRENCE_URL = "https://api.gbif.org/v1/occurrence/search"
 _WIKIDATA_URL = "https://query.wikidata.org/sparql"
-_USER_AGENT = "look-up-app/1.0 (public data snapshot)"
 _AVES_TAXON_KEY = 212
 _LICENSES = ["CC0_1_0", "CC_BY_4_0"]
 _YEARS_BACK = 5

@@ -228,7 +228,7 @@ class ObservationMarker extends StatelessWidget {
   static const _kindLabels = {
     'bird': '조류 관찰 스팟',
     'star': '별 관찰 스팟',
-    'heritage': '노포 관찰 스팟',
+    'heritage': '주변 음식점',
   };
 
   /// flutter_map `Marker.width` to reserve: just the pin hit area when no

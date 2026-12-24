@@ -58,6 +58,10 @@ void main() {
     expect(formatObservedAt('2026-08-07', now), '8월 7일');
   });
 
+  test('formatObservedAt: 다른 해는 연도까지 표시한다', () {
+    expect(formatObservedAt('2024-12-03', now), '2024년 12월 3일');
+  });
+
   test('formatObservedAt: 미래시각은 원문 문자열을 그대로 반환한다', () {
     expect(formatObservedAt('2026-09-14 09:05', now), '2026-09-14 09:05');
   });

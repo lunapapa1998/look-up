@@ -78,7 +78,8 @@ class _BirdMeasurement extends StatelessWidget {
   final DateTime now;
   final ValueChanged<SelectedSpecies> onSpeciesTap;
 
-  String _recencyLabel() => formatRelativeTime(birds.mostRecentObsDt, now);
+  String _recencyLabel() =>
+      '최근 5년 기록 기준 · 마지막 관측 ${formatObservedAt(birds.mostRecentObsDt, now)}';
 
   @override
   Widget build(BuildContext context) {
@@ -92,7 +93,7 @@ class _BirdMeasurement extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '조류 ${birds.speciesCount}종 관측',
+                '이맘때 조류 ${birds.speciesCount}종 기록',
                 style: textTheme.titleMedium,
               ),
             ),
@@ -107,7 +108,7 @@ class _BirdMeasurement extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  '커뮤니티 관측',
+                  'GBIF 기록',
                   style: textTheme.labelSmall?.copyWith(
                     color: colorScheme.onSurfaceVariant,
                   ),

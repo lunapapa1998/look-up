@@ -521,7 +521,7 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(SpeciesDetail),
-            matching: find.text('eBird 관측'),
+            matching: find.text('GBIF 기록'),
           ),
           findsOneWidget,
         );

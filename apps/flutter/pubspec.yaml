@@ -92,6 +92,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/legal/privacy_ko.md
     - assets/brand/intro_day.png
     - assets/brand/intro_night.png
     - assets/brand/app_icon_ui.png

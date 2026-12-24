@@ -71,7 +71,7 @@ void main() {
       ]);
       expect(rec, isNotNull);
       expect(rec!.spot.id, 'b');
-      expect(rec.reason, '최근 14일 시민과학 데이터(eBird) 기준 12종 기록');
+      expect(rec.reason, '최근 5년간 이맘때 12종 기록 · GBIF');
       expect(rec.reason, isNot(contains('볼 수 있어요')));
     });
 
