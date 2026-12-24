@@ -51,6 +51,29 @@ def secret_forms() -> set[str]:
     return forms
 
 
+def reuse_identical_requests() -> None:
+    """Answer a repeated GET from memory for the rest of this run.
+
+    Regions and courses ask for the same course list, GPX files and moon data
+    many times; data.go.kr development keys allow 1,000 calls a day.
+    """
+    seen: dict[str, httpx.Response] = {}
+    original = httpx.Client.get
+
+    def get(self: httpx.Client, url, *, params=None, **kwargs) -> httpx.Response:
+        if isinstance(self, TestClient):
+            return original(self, url, params=params, **kwargs)
+        key = str(httpx.URL(url, params=params) if params else url)
+        if key not in seen:
+            response = original(self, url, params=params, **kwargs)
+            if response.status_code != 200:
+                return response
+            seen[key] = response
+        return seen[key]
+
+    httpx.Client.get = get
+
+
 def probe_sources() -> dict[str, str]:
     """One request per source: "ok", or a short reason that is safe to publish."""
     key = config.get_trails_config().service_key
@@ -289,6 +312,7 @@ def main() -> int:
         for value in secrets:
             print(f"::add-mask::{value}")
 
+    reuse_identical_requests()
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sources = probe_sources()

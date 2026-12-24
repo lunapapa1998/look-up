@@ -5,6 +5,7 @@ import json
 from datetime import timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 
 _PATH = Path(__file__).resolve().parents[1] / "scripts" / "build_snapshot.py"
@@ -67,3 +68,23 @@ def test_place_names_replace_ids_and_stay_unique(tmp_path) -> None:
         "동막해변",
         "강화군 관찰 지점",
     ]
+
+
+def test_identical_requests_are_sent_once_but_failures_are_retried(monkeypatch) -> None:
+    monkeypatch.setattr(httpx.Client, "get", httpx.Client.get)
+    build_snapshot.reuse_identical_requests()
+    sent: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(str(request.url))
+        return httpx.Response(500 if "bad" in str(request.url) else 200, text="ok")
+
+    for _ in range(2):
+        with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+            assert client.get("https://x.test/list", params={"page": 1}).text == "ok"
+            client.get("https://x.test/list", params={"page": 2})
+            client.get("https://x.test/bad")
+
+    assert len([url for url in sent if "page=1" in url]) == 1
+    assert len([url for url in sent if "page=2" in url]) == 1
+    assert len([url for url in sent if "bad" in url]) == 2
