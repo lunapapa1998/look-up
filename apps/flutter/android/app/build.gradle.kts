@@ -24,7 +24,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.feel.lookup"
+        // Not "com.feel.lookup": Google's Android developer verification already
+        // has that name under another signing key, so our APK could be blocked.
+        applicationId = "com.feel.lookup.onestore"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
