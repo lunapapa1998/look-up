@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import time
+
 import httpx
 
 from app.suitability.config import get_trails_config
@@ -10,6 +12,10 @@ ATTRACTION = 12
 STAY = 32
 FOOD = 39
 
+# The gateway drops requests that arrive too close together.
+_ATTEMPTS = 3
+_RETRY_SECONDS = 0.5
+
 
 def _to_int_via_float(value: object, default: int = 0) -> int:
     try:
@@ -19,7 +25,8 @@ def _to_int_via_float(value: object, default: int = 0) -> int:
 
 
 def parse_food_list(payload: dict, top_n: int = 3) -> list[dict]:
-    item = payload["response"]["body"]["items"].get("item")
+    # TourAPI answers "items": "" when nothing matches.
+    item = (payload["response"]["body"]["items"] or {}).get("item")
     if not item:
         return []
     items = [item] if isinstance(item, dict) else item
@@ -27,13 +34,14 @@ def parse_food_list(payload: dict, top_n: int = 3) -> list[dict]:
     foods = [
         {
             "name": raw["title"],
-            "addr": raw["addr1"],
+            "addr": raw.get("addr1") or "",
             "distanceM": _to_int_via_float(raw.get("dist")),
             "lat": float(raw["mapy"]),
             "lng": float(raw["mapx"]),
             "contentId": raw["contentid"],
         }
         for raw in items
+        if raw.get("title") and raw.get("mapx") and raw.get("mapy")
     ]
     foods.sort(key=lambda food: food["distanceM"])
     return foods[:top_n]
@@ -57,25 +65,29 @@ def fetch_nearby_places(
     if client is None:
         client = httpx.Client(timeout=10.0)
     try:
-        response = client.get(
-            f"{config.tourapi_base_url}/locationBasedList2",
-            params={
-                "serviceKey": config.service_key,
-                "MobileOS": "ETC",
-                "MobileApp": "lookup",
-                "_type": "json",
-                "numOfRows": rows,
-                "pageNo": 1,
-                "mapX": lng,
-                "mapY": lat,
-                "radius": radius,
-                "contentTypeId": content_type,
-                "arrange": "E",
-            },
-        )
-        response.raise_for_status()
-        return parse_food_list(response.json(), top_n=top_n)
-    except Exception:
+        for attempt in range(_ATTEMPTS):
+            try:
+                response = client.get(
+                    f"{config.tourapi_base_url}/locationBasedList2",
+                    params={
+                        "serviceKey": config.service_key,
+                        "MobileOS": "ETC",
+                        "MobileApp": "lookup",
+                        "_type": "json",
+                        "numOfRows": rows,
+                        "pageNo": 1,
+                        "mapX": lng,
+                        "mapY": lat,
+                        "radius": radius,
+                        "contentTypeId": content_type,
+                        "arrange": "E",
+                    },
+                )
+                response.raise_for_status()
+                return parse_food_list(response.json(), top_n=top_n)
+            except Exception:
+                if attempt + 1 < _ATTEMPTS:
+                    time.sleep(_RETRY_SECONDS)
         return []
     finally:
         if owns_client:

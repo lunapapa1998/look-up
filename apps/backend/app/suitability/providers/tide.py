@@ -108,21 +108,24 @@ class TideProvider:
             for extreme in extremes
             if extreme.is_high and _DAY_START_HOUR <= extreme.dt.hour < _DAY_END_HOUR
         ]
-        if not daytime_highs:
-            raise ValueError("no daytime high tide in KHOA response")
-
-        golden_high = max(daytime_highs, key=lambda extreme: extreme.level)
-        sub_score = _DAY_GOLDEN_SUB_SCORE if mode == "day" else _NIGHT_SUB_SCORE
-        start = (golden_high.dt - timedelta(hours=2)).strftime("%H:%M")
-        end = golden_high.dt.strftime("%H:%M")
-        golden_hours = [
-            {
-                "mode": "day",
-                "label": "낮 · 탐조 골든타임",
-                "timeRange": f"{start} - {end}",
-                "description": f"만조 {end} · 2시간 전 갯벌 유입 피크",
-            }
-        ]
+        # Some days both high tides fall outside daylight: real data, but no
+        # golden time to recommend.
+        sub_score = _NIGHT_SUB_SCORE
+        golden_hours = []
+        if daytime_highs:
+            golden_high = max(daytime_highs, key=lambda extreme: extreme.level)
+            if mode == "day":
+                sub_score = _DAY_GOLDEN_SUB_SCORE
+            start = (golden_high.dt - timedelta(hours=2)).strftime("%H:%M")
+            end = golden_high.dt.strftime("%H:%M")
+            golden_hours.append(
+                {
+                    "mode": "day",
+                    "label": "낮 · 탐조 골든타임",
+                    "timeRange": f"{start} - {end}",
+                    "description": f"만조 {end} · 2시간 전 갯벌 유입 피크",
+                }
+            )
 
         next_extreme = next((extreme for extreme in extremes if extreme.dt >= now), extremes[-1])
         label = "만조" if next_extreme.is_high else "간조"
@@ -164,9 +167,12 @@ class TideProvider:
             if owns_client:
                 client = httpx.Client(timeout=5.0)
 
-            from app.suitability.providers.tide_stations import nearest_station
+            from app.suitability.providers.tide_stations import station_in_range
 
-            station = nearest_station(lat, lng)
+            station = station_in_range(lat, lng)
+            if station is None:
+                # Inland: tides do not apply, which is not a data failure.
+                return LayerReading(key=self.key, status="none", sub_score=0)
 
             response = client.get(
                 config.base_url,

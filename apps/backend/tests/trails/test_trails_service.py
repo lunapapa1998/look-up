@@ -57,18 +57,21 @@ def test_degrades_when_course_list_empty():
     assert result["courses"] == []
 
 
-def test_degrades_when_no_region_match():
+def test_region_without_courses_offers_nearby_places():
     service = TrailsService(
         fetch_courses=lambda: [_course("AAA", "https://example.com/a.gpx", sigun=SEOGWIPO_SIGUN)],
         fetch_gpx_endpoints=lambda gpx_url: None,
         fetch_nearby_food=lambda lat, lng: [],
+        fetch_nearby_attractions=lambda lat, lng: [{"name": "볼거리"}],
+        fetch_nearby_stays=lambda lat, lng: [],
         suitability_service=_RaisingSuitabilityService(),
     )
 
     result = service.get_trails(37.6, 126.4)
 
-    assert result["degraded"] is True
+    assert result["degraded"] is False
     assert result["courses"] == []
+    assert result["attractions"] == [{"name": "볼거리"}]
 
 
 def test_ranking_and_tiebreak():

@@ -24,6 +24,8 @@ class Region:
     star_spot: dict | None = None
 
 
+# Star spot names and coordinates follow TourAPI; build_snapshot.py writes the
+# current TourAPI values to meta.json ("starSpots") for comparison.
 REGIONS: list[Region] = [
     Region(
         id="ganghwa",
@@ -33,9 +35,9 @@ REGIONS: list[Region] = [
         trail_tokens=["강화"],
         star_spot={
             "id": "star:ganghwa-astro",
-            "name": "강화 천문인마을",
-            "lat": 37.7378,
-            "lng": 126.4708,
+            "name": "강화천문과학관",
+            "lat": 37.7734,
+            "lng": 126.3909,
         },
     ),
     Region(
@@ -47,8 +49,8 @@ REGIONS: list[Region] = [
         star_spot={
             "id": "star:pyeongchang-astro",
             "name": "청옥산 육백마지기",
-            "lat": 37.3607,
-            "lng": 128.6620,
+            "lat": 37.4068,
+            "lng": 128.5116,
         },
     ),
     Region(
@@ -62,8 +64,9 @@ REGIONS: list[Region] = [
     Region(
         id="suncheon",
         label="전남 순천시",
-        center_lat=34.9506,
-        center_lng=127.4872,
+        # 순천만습지: where people actually watch birds, not the city hall.
+        center_lat=34.8858,
+        center_lng=127.5092,
         trail_tokens=["순천"],
         star_spot=None,
     ),
@@ -76,8 +79,8 @@ REGIONS: list[Region] = [
         star_spot={
             "id": "star:yeongyang-astro",
             "name": "영양 반딧불이생태공원(국제밤하늘공원)",
-            "lat": 36.6790,
-            "lng": 129.0930,
+            "lat": 36.8307,
+            "lng": 129.2702,
         },
     ),
     Region(
@@ -89,8 +92,8 @@ REGIONS: list[Region] = [
         star_spot={
             "id": "star:muju-astro",
             "name": "무주 반디랜드",
-            "lat": 36.0330,
-            "lng": 127.7360,
+            "lat": 36.0122,
+            "lng": 127.7615,
         },
     ),
     Region(

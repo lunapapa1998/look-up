@@ -40,7 +40,7 @@ Future<void> _pump(WidgetTester tester, TrailCourse course) =>
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: NearbyPlacesSection(course: course),
+            child: NearbyPlacesSection.ofCourse(course),
           ),
         ),
       ),

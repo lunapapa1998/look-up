@@ -166,11 +166,22 @@ class TrailsResponse {
   final bool degraded;
   final List<TrailCourse> courses;
 
+  /// Places around the region centre, sent only when it has no [courses].
+  final List<HeritageEat> attractions;
+  final List<HeritageEat> heritageEats;
+  final List<HeritageEat> stays;
+
   const TrailsResponse({
     required this.region,
     required this.degraded,
     required this.courses,
+    this.attractions = const [],
+    this.heritageEats = const [],
+    this.stays = const [],
   });
+
+  bool get hasNearbyPlaces =>
+      attractions.isNotEmpty || heritageEats.isNotEmpty || stays.isNotEmpty;
 
   factory TrailsResponse.fromJson(Map<String, dynamic> json) {
     return TrailsResponse(
@@ -179,6 +190,9 @@ class TrailsResponse {
       courses: (json['courses'] as List)
           .map((e) => TrailCourse.fromJson(e as Map<String, dynamic>))
           .toList(),
+      attractions: _places(json['attractions']),
+      heritageEats: _places(json['heritageEats']),
+      stays: _places(json['stays']),
     );
   }
 }

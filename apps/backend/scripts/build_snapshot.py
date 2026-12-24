@@ -259,6 +259,8 @@ class Snapshot:
 
     def refresh_scores(self, name: str, trails: dict) -> None:
         """Reused courses still get today's score for the featured one."""
+        if not trails["courses"]:
+            return
         course = trails["courses"][0]
         for mode in ("day", "night"):
             data = self.get("/api/suitability", mode=mode, **course["end"])
@@ -314,7 +316,7 @@ class Snapshot:
                 self.refresh_scores(name, trails)
             else:
                 trails = self.get("/api/trails", region=region.id, **at)
-                self.save(name, trails, bool(trails and trails["courses"]), "places")
+                self.save(name, trails, bool(trails) and not trails["degraded"], "places")
             name = f"{base}/observation-map.json"
             spots = self.reuse(name)
             if not spots:

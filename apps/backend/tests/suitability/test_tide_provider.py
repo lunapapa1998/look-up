@@ -70,7 +70,7 @@ def _make_item(predc_dt: str, level: str) -> dict:
 
 
 @pytest.mark.parametrize("mode", ["day", "night"])
-def test_raises_when_no_daytime_high_tide_exists(mode: str) -> None:
+def test_no_daytime_high_tide_reports_tide_without_golden_hour(mode: str) -> None:
     items = [
         _make_item("2026-09-08 00:10", "700.0"),
         _make_item("2026-09-08 05:30", "200.0"),
@@ -78,8 +78,20 @@ def test_raises_when_no_daytime_high_tide_exists(mode: str) -> None:
         _make_item("2026-09-08 23:40", "150.0"),
     ]
 
-    with pytest.raises(ValueError):
-        TideProvider().parse(items, mode, datetime(2026, 9, 8, 1, 0))
+    reading = TideProvider().parse(items, mode, datetime(2026, 9, 8, 1, 0))
+
+    assert reading.status == "live"
+    assert reading.golden_hours == []
+    assert reading.telemetry[0]["value"] == "간조 05:30"
+
+
+def test_inland_place_has_no_tide_and_sends_no_request(monkeypatch) -> None:
+    monkeypatch.setenv("DATA_GO_KR_SERVICE_KEY", "test-key")
+
+    reading = TideProvider(client=object()).fetch(36.0069, 127.6608, "day")  # 무주
+
+    assert reading.status == "none"
+    assert reading.telemetry == []
 
 
 def test_day_mode_picks_highest_daytime_high_not_first() -> None:

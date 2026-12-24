@@ -81,6 +81,47 @@ class _EmptyTrailsApi implements TrailsApi {
   }
 }
 
+class _NoCourseTrailsApi implements TrailsApi {
+  @override
+  Future<TrailsResponse> fetchTrails({
+    required double lat,
+    required double lng,
+    String? region,
+  }) async {
+    return const TrailsResponse(
+      region: '강원 평창군',
+      degraded: false,
+      courses: [],
+      attractions: [
+        HeritageEat(
+          name: '평창 육백마지기',
+          addr: '평창군 미탄면',
+          distanceM: 900,
+          lat: 37.4,
+          lng: 128.5,
+          contentId: '1',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<TrailDetailResponse> fetchTrailDetail({required String crsIdx}) async {
+    return TrailDetailResponse(
+      crsIdx: crsIdx,
+      found: false,
+      description: null,
+      themeId: null,
+      startName: null,
+      endName: null,
+      travelerInfo: null,
+      tourInfo: null,
+      elevationProfile: const [],
+      degraded: false,
+    );
+  }
+}
+
 /// [TrailsApi] fixture that records the `region` argument of every
 /// [fetchTrails] call, for asserting refetch-on-selection-change behavior.
 class _RegionCapturingTrailsApi implements TrailsApi {
@@ -225,6 +266,17 @@ void main() {
       );
     },
   );
+
+  testWidgets('a region without courses offers nearby places instead', (
+    tester,
+  ) async {
+    await _pumpTrails(tester, api: _NoCourseTrailsApi());
+    await tester.pump();
+
+    expect(find.text('주변 볼거리'), findsOneWidget);
+    expect(find.text('평창 육백마지기'), findsOneWidget);
+    expect(find.byIcon(Icons.explore_off), findsNothing);
+  });
 
   testWidgets(
     'empty state: shows the empty-state text and icon, and never the degraded-banner styling',

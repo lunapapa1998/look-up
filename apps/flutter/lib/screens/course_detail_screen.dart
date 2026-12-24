@@ -52,7 +52,7 @@ class CourseDetailScreen extends StatelessWidget {
             const SizedBox(height: 24),
             _SuitabilitySection(course: course),
             const SizedBox(height: 24),
-            NearbyPlacesSection(course: course),
+            NearbyPlacesSection.ofCourse(course),
           ],
         ),
       ),

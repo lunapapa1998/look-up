@@ -63,7 +63,7 @@ class TrailSpotDetail extends ConsumerWidget {
         const SizedBox(height: 8),
         NightSkyTag(nightSky: course.nightSky, large: true),
         const SizedBox(height: 24),
-        NearbyPlacesSection(course: course),
+        NearbyPlacesSection.ofCourse(course),
         _TrailSuitabilitySection(course: course),
         // Phase 3 appends rich durunubi detail below this line
         trailDetailAsync.when(

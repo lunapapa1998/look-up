@@ -71,3 +71,13 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
 
 def nearest_station(lat: float, lng: float) -> TideStation:
     return min(STATIONS, key=lambda station: _haversine_km(lat, lng, station.lat, station.lng))
+
+
+# Farther than this a place has no tide worth reporting (inland regions).
+MAX_STATION_DISTANCE_KM = 30.0
+
+
+def station_in_range(lat: float, lng: float) -> TideStation | None:
+    station = nearest_station(lat, lng)
+    distance = _haversine_km(lat, lng, station.lat, station.lng)
+    return station if distance <= MAX_STATION_DISTANCE_KM else None

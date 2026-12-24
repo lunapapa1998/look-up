@@ -48,6 +48,19 @@ class TrailsService:
         self.light_pollution_provider = light_pollution_provider or LightPollutionProvider()
         self.suitability_service = suitability_service or get_suitability_service()
 
+    def _nearby(self, lat: float, lng: float) -> dict[str, list[dict]]:
+        places: dict[str, list[dict]] = {}
+        for field, fetch in (
+            ("heritageEats", self.fetch_nearby_food),
+            ("attractions", self.fetch_nearby_attractions),
+            ("stays", self.fetch_nearby_stays),
+        ):
+            try:
+                places[field] = fetch(lat, lng)
+            except Exception:
+                places[field] = []
+        return places
+
     def get_trails(self, lat: float, lng: float, region_id: str | None = None) -> dict:
         region = registry.get(region_id) if region_id else None
         if region is None:
@@ -59,7 +72,12 @@ class TrailsService:
 
         matched = match_region(region.trail_tokens, all_courses)
         if not matched:
-            return {"region": region.label, "degraded": True, "courses": []}
+            return {
+                "region": region.label,
+                "degraded": False,
+                "courses": [],
+                **self._nearby(region.center_lat, region.center_lng),
+            }
 
         candidates = sorted(matched, key=lambda course: course["crsIdx"])[:CANDIDATE_LIMIT]
 
@@ -110,15 +128,7 @@ class TrailsService:
 
         for index, course in enumerate(top):
             end = course["end"]
-            for field, fetch in (
-                ("heritageEats", self.fetch_nearby_food),
-                ("attractions", self.fetch_nearby_attractions),
-                ("stays", self.fetch_nearby_stays),
-            ):
-                try:
-                    course[field] = fetch(end["lat"], end["lng"])
-                except Exception:
-                    course[field] = []
+            course.update(self._nearby(end["lat"], end["lng"]))
 
             if index != 0:
                 continue

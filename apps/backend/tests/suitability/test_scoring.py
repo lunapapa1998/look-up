@@ -90,3 +90,13 @@ def test_label_for_score_boundaries(score: int, expected_label: str) -> None:
 def test_fuse_invalid_mode_raises_value_error() -> None:
     with pytest.raises(ValueError):
         fuse("dusk", {}, {})
+
+
+def test_not_applicable_layer_is_excluded_without_degrading() -> None:
+    sub_scores = {"environment": 80, "astronomy": 80, "lightPollution": 80, "tide": 0}
+    statuses = {"environment": "live", "astronomy": "live", "lightPollution": "approx", "tide": "none"}
+
+    result = fuse("day", sub_scores, statuses)
+
+    assert result["score"] == 80
+    assert result["degraded"] is False

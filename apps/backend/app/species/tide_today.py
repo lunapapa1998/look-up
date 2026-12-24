@@ -15,10 +15,9 @@ from pydantic import BaseModel
 
 from app.suitability.config import get_tide_config
 from app.suitability.providers.tide import _classify_extremes, _parse_xml_items
-from app.suitability.providers.tide_stations import _haversine_km, nearest_station
+from app.suitability.providers.tide_stations import station_in_range
 
 _KST = timezone(timedelta(hours=9))
-_MAX_STATION_DISTANCE_KM = 20.0
 
 
 class TideExtreme(BaseModel):
@@ -35,9 +34,8 @@ class TideTodayResponse(BaseModel):
 
 
 def fetch_today_tides(lat: float, lng: float, client: httpx.Client | None = None) -> dict:
-    station = nearest_station(lat, lng)
-    distance = _haversine_km(lat, lng, station.lat, station.lng)
-    if distance > _MAX_STATION_DISTANCE_KM:
+    station = station_in_range(lat, lng)
+    if station is None:
         return {"found": False, "degraded": False, "stationName": None, "extremes": []}
 
     config = get_tide_config()

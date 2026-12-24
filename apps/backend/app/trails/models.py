@@ -53,6 +53,10 @@ class TrailsResponse(BaseModel):
     region: str
     degraded: bool
     courses: list[TrailCourse]
+    # Around the region centre; filled only when the region has no course.
+    attractions: list[HeritageEat] = []
+    heritageEats: list[HeritageEat] = []
+    stays: list[HeritageEat] = []
 
 
 class ElevationPoint(BaseModel):

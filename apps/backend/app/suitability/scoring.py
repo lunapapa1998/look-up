@@ -45,7 +45,7 @@ def fuse(mode: str, sub_scores: dict[str, int], statuses: dict[str, str]) -> dic
         sub_score = sub_scores.get(key, 0)
         if status == "unavailable":
             degraded = True
-        elif status == "loading":
+        elif status in ("loading", "none"):
             pass
         else:
             total_weight += weight

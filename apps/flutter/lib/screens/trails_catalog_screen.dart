@@ -11,6 +11,7 @@ import '../widgets/common/lookup_scroll_behavior.dart';
 import '../widgets/common/mode_toggle.dart';
 import '../widgets/common/status_view.dart';
 import '../widgets/course_card.dart';
+import '../widgets/nearby_places_section.dart';
 import '../widgets/sample_data_notice.dart';
 import '../utils/keep_all.dart';
 import '../utils/trail_format.dart';
@@ -199,10 +200,29 @@ class _TrailsCatalogScreenState extends ConsumerState<TrailsCatalogScreen> {
                     child: SizedBox.shrink(),
                   ),
                 ),
-                if (courses.isEmpty)
+                if (courses.isEmpty && !response.hasNearbyPlaces)
                   const SliverFillRemaining(
                     hasScrollBody: false,
                     child: _EmptyState(),
+                  ),
+                if (courses.isEmpty && response.hasNearbyPlaces)
+                  SliverPadding(
+                    padding: const EdgeInsets.all(AppSpacing.page),
+                    sliver: SliverList.list(
+                      children: [
+                        Text(
+                          '코리아둘레길 코스가 없는 지역이에요. '
+                          '대신 가볼 만한 곳을 모았어요.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                        NearbyPlacesSection(
+                          attractions: response.attractions,
+                          food: response.heritageEats,
+                          stays: response.stays,
+                        ),
+                      ],
+                    ),
                   ),
                 if (courses.isNotEmpty) ...[
                   SliverPadding(
