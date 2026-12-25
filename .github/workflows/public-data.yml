@@ -5,11 +5,12 @@ name: public-data
 
 on:
   schedule:
-    # GitHub은 예약을 자주 늦추거나 건너뛰므로 필요한 것보다 촘촘히 잡는다.
+    # GitHub은 예약을 자주 늦추거나 건너뛴다. 실행 중에 온 예약은 대기했다가
+    # 지금 실행이 끝나면 바로 이어받으므로 촘촘히 잡는다.
     - cron: "17 * * * *"
   workflow_dispatch:
   push:
-    branches: [main, "claude/store-release-prep"]
+    branches: [main]
     paths: ["apps/backend/**", ".github/workflows/public-data.yml"]
 
 permissions:
@@ -17,35 +18,24 @@ permissions:
 
 concurrency:
   group: public-data
-  cancel-in-progress: true
+  # 코드 변경과 수동 실행은 바로 교체하고, 예약 실행은 차례를 기다린다.
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   snapshot:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # 1시간 간격 6회. GitHub의 작업당 한도는 6시간이다.
+    timeout-minutes: 355
     env:
       TZ: Asia/Seoul
       SNAPSHOT_FORCE: ${{ github.event_name != 'schedule' }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: Restore previous snapshot
-        run: |
-          mkdir -p "$RUNNER_TEMP/snapshot"
-          if git fetch --depth 1 origin public-data; then
-            git archive FETCH_HEAD | tar x -C "$RUNNER_TEMP/snapshot"
-          fi
-      - name: Call public data APIs
-        working-directory: apps/backend
+      - name: Refresh public data every hour
         env:
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           KTO_SERVICE_KEY: ${{ secrets.KTO_SERVICE_KEY }}
-        run: uv run python scripts/build_snapshot.py "$RUNNER_TEMP/snapshot/v1"
-      - name: Publish
-        run: |
-          cd "$RUNNER_TEMP/snapshot"
-          rm -rf .git && git init -q -b public-data && git add -A
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -qm "data: $(date +'%Y-%m-%d %H:%M KST')"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" public-data
+        run: >-
+          apps/backend/scripts/refresh_loop.sh
+          "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"

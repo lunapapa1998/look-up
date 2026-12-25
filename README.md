@@ -14,7 +14,7 @@
 앱은 서버 대신 `public-data` 브랜치의 JSON 파일을 읽습니다. GitHub Actions(`.github/workflows/public-data.yml`)가 공공데이터 API를 호출해 12개 지역(강화·평창·인제·영월·철원·서산 천수만·순천·신안·영양·무주·창녕·제주)의 결과를 저장합니다.
 
 - 인증키는 GitHub Secrets의 `DATA_GO_KR_SERVICE_KEY`에만 둡니다. 앱과 저장소에는 키가 들어가지 않습니다.
-- 예약 실행(1시간마다. GitHub 사정으로 늦거나 건너뛸 수 있음)은 워크플로 파일이 `main`에 있을 때만 동작합니다.
+- 한 번 실행되면 약 5시간 동안 1시간마다 갱신하고, 다음 예약 실행이 이어받습니다(`apps/backend/scripts/refresh_loop.sh`). 예약 실행은 워크플로 파일이 `main`에 있을 때만 동작하며 GitHub 사정으로 늦을 수 있습니다.
 - 서비스별 연결 상태와 마지막 수집 시각은 `public-data` 브랜치의 `v1/meta.json`에서 확인합니다.
 - 공개 웹 데모도 앱과 같은 `public-data` 데이터를 읽습니다.
 
