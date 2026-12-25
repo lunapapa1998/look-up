@@ -55,7 +55,7 @@
 
 ### New Files
 
-- `apps/pwa/story/bible.md` - 세계관, 톤, 말투(존댓말/반말 결정), 금칙, 용어집(돌멩이 언어로 쓰는 천문 용어 대응표)
+- `apps/pwa/story/bible.md` - 세계관, 톤, 반말 규칙, 금칙, 용어집(돌멩이 언어로 쓰는 천문 용어 대응표)
 - `apps/pwa/story/characters.md` - 캐릭터 시트(외형·말버릇·역할·하면 안 되는 것)
 - `apps/pwa/story/art-direction.md` - 팔레트(HEX), 선·질감, 장면 구도 7장, 글꼴(Pretendard, 제목은 손글씨 느낌 허용), 명도 대비 기준(본문 4.5:1)
 - `apps/pwa/story/chapters/01-굴림길.md` ~ `07-다시-굴러도.md` - 본문, 그림 지시, 앱 연결, 슬롯 대체 문장
