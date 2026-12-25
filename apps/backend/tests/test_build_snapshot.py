@@ -119,3 +119,42 @@ def test_contest_key_is_used_for_kto_services_only(monkeypatch) -> None:
 
     monkeypatch.setenv("KTO_SERVICE_KEY", "")
     assert config.get_trails_config().service_key == "new/key"
+
+
+@pytest.mark.parametrize(
+    ("weather", "age_hours", "expected"),
+    [
+        ("live", 1, {"from": "new", "degraded": False}),
+        ("unavailable", 1, {"from": "old", "degraded": False}),
+        ("unavailable", 7, {"from": "old", "degraded": True}),
+        ("unavailable", 25, None),
+        ("unavailable", None, None),
+    ],
+)
+def test_last_complete_score_stands_in_when_weather_fails(
+    tmp_path, monkeypatch, weather, age_hours, expected
+) -> None:
+    region = build_snapshot.registry.REGIONS[0]
+    name = f"regions/{region.id}/suitability-day.json"
+    snapshot = build_snapshot.Snapshot(tmp_path)
+    if age_hours is not None:
+        written_at = (snapshot.now - timedelta(hours=age_hours)).isoformat()
+        snapshot.previous = {name: written_at}
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).write_text('{"from": "old", "degraded": false}', "utf-8")
+    payload = {
+        "from": "new",
+        "degraded": weather != "live",
+        "layers": [{"key": "environment", "status": weather}],
+    }
+    monkeypatch.setattr(snapshot, "get", lambda path, **params: payload)
+
+    assert snapshot.save_score(region, "day") is (weather == "live")
+    if expected is None:
+        assert not (tmp_path / name).exists()
+        assert name not in snapshot.files
+        return
+    saved = json.loads((tmp_path / name).read_text("utf-8"))
+    assert {key: saved[key] for key in expected} == expected
+    if weather != "live":  # the age keeps counting from the last real score
+        assert snapshot.files[name] == written_at

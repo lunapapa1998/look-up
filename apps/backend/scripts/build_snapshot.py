@@ -45,7 +45,12 @@ KST = timezone(timedelta(hours=9))
 # 1,000 calls a day a development key allows. Pushes and manual runs set
 # SNAPSHOT_FORCE=true to fetch everything.
 PLACES_REFRESH = timedelta(hours=20)
-MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
+MAX_AGE = {
+    "conditions": timedelta(hours=6),
+    # Between the two limits a score is marked degraded, see save_score().
+    "scores": timedelta(hours=24),
+    "places": timedelta(days=7),
+}
 
 
 KTO_SOURCES = ("두루누비", "국문 관광정보")
@@ -294,11 +299,37 @@ class Snapshot:
             target.write_text(json.dumps(payload, ensure_ascii=False), "utf-8")
             self.files[name] = self.now.isoformat(timespec="seconds")
             return
-        written_at = self.previous.get(name)
-        if written_at and self.now - datetime.fromisoformat(written_at) < MAX_AGE[kind]:
-            self.files[name] = written_at
+        if self.recent(name, kind):
+            self.files[name] = self.previous[name]
         else:
             target.unlink(missing_ok=True)
+
+    def recent(self, name: str, kind: str) -> bool:
+        """Whether the previous file may still stand in for a failed one."""
+        written_at = self.previous.get(name)
+        return bool(written_at) and (
+            self.now - datetime.fromisoformat(written_at) < MAX_AGE[kind]
+        )
+
+    def save_score(self, region, mode: str) -> bool:
+        """Write a region's score; True when it includes current weather."""
+        name = f"regions/{region.id}/suitability-{mode}.json"
+        data = self.get(
+            "/api/suitability", mode=mode, lat=region.center_lat, lng=region.center_lng
+        )
+        live = data is not None and any(
+            layer["key"] == "environment" and layer["status"] in ("live", "approx")
+            for layer in data["layers"]
+        )
+        # Without weather the new score would mostly reflect light pollution and
+        # call a cloudy night excellent, so the last complete score stands in.
+        self.save(name, data, live, "scores")
+        if not live and name in self.files and not self.recent(name, "conditions"):
+            # The app then says that some data could not be loaded.
+            target = self.out / name
+            kept = {**json.loads(target.read_text("utf-8")), "degraded": True}
+            target.write_text(json.dumps(kept, ensure_ascii=False), "utf-8")
+        return live
 
     def build(self) -> None:
         # The server refreshes weather in the background; here we wait for it.
@@ -310,18 +341,14 @@ class Snapshot:
         courses: set[str] = set()
         species: dict[str, dict] = {}
         trips: list[dict] = []
+        no_weather: list[tuple] = []
         for region in registry.REGIONS:
             print(f"{datetime.now(KST):%H:%M:%S} {region.label}", flush=True)
             base = f"regions/{region.id}"
             at = {"lat": region.center_lat, "lng": region.center_lng}
             for mode in ("day", "night"):
-                data = self.get("/api/suitability", mode=mode, **at)
-                # Without weather the score would only reflect light pollution.
-                live = data is not None and any(
-                    layer["key"] == "environment" and layer["status"] in ("live", "approx")
-                    for layer in data["layers"]
-                )
-                self.save(f"{base}/suitability-{mode}.json", data, live, "conditions")
+                if not self.save_score(region, mode):
+                    no_weather.append((region, mode))
             sky = self.get("/api/starlight-forecast", **at)
             self.save(f"{base}/starlight.json", sky, bool(sky) and not sky.get("degraded"), "conditions")
             tide = self.get("/api/tide/today", **at)
@@ -367,6 +394,15 @@ class Snapshot:
             # earlier run already found the article.
             found = bool(data) and (data["source"] != "none" or name not in self.previous)
             self.save(name, data, found, "places")
+        # One more try for weather that failed a few minutes ago. Stop at the
+        # first failure so that an outage does not add minutes of timeouts.
+        recovered = 0
+        for region, mode in no_weather:
+            if not self.save_score(region, mode):
+                break
+            recovered += 1
+        if no_weather:
+            print(f"날씨 누락 {len(no_weather)}건, 재시도로 복구 {recovered}건", flush=True)
 
 
 def main() -> int:
