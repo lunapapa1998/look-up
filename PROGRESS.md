@@ -232,3 +232,11 @@
 
 - **지도 KakaoMap 전환 (보류)** — 공모전 입상 가점 목적(규정 강제 아님). 다른 UI 먼저 진행 후 착수. 채택 후보 = `kakao_map_sdk` v1.3.1(**네이티브 PlatformView 래퍼**, WebView 아님). 범위·리스크(조류 산포 리빌은 정적 Poi로 단순화)·셋업 요건(네이티브 앱 키·키해시·번들 등록, iOS 시뮬레이터 미지원 가능→실기기)·PoC 우선 계획 전부: [`docs/backlog/kakao-map-migration.md`](docs/backlog/kakao-map-migration.md).
 - **관측 텔레메트리 NIE 보강 (보류·미착수)** — 스펙 = [`specs/032-observation-telemetry-nie-enrich-backend.md`](specs/032-observation-telemetry-nie-enrich-backend.md) (team=backend, risk=medium). eBird+NIE(보호종·서식지)+조석/생태 3소스 하이브리드로 피그마 "최근 관측 텔레메트리" 카드를 실데이터화. **연령(성조/유조)·섭식 행동은 카드에서 완전 제거 확정**(공개 API 실데이터 없음, 날조 금지). 이 작업은 **다른 곳에서 진행 중**이라 여기서는 나중에 시작. 착수 시 예산: claude lead 1+member 3~5, codex 1~2, agy 0 / `just build specs/032-observation-telemetry-nie-enrich-backend.md backend`.
+
+## 〈굴러가유〉 기획 착수 (2026-12-25) — 설계 단계, 미실행
+
+- **요청**: 〈위를 봐요〉는 그대로 두고, 스토리(인트로)와 새 탐조(관찰 지도·기록·종 정보)만 살려 새 브랜드 **〈굴러가유〉**(콩이 새 친구를 찾아 굴러가는 탐조 기록 서비스, 기록 = **내가봣슈**)를 별도 앱으로 다시 만든다. 참고 이미지 2장(배달앱 지도 위 이동체+펄럭이는 현수막 연출 / 종이 질감의 투박하고 귀여운 캐릭터 그림체) 전달받음(저장소 미저장).
+- **작성**: [`specs/061-gulleogayu-concept-and-plan.md`](specs/061-gulleogayu-concept-and-plan.md)(세계관·인트로 5장 카피 원문·브랜드 보이스·3탭 IA·게임 장치·데이터/시민과학 원칙·아트 디렉션·팀 설계·062~066 로드맵·콜 예산) + [`specs/062-gulleogayu-app-skeleton-story-flutter.md`](specs/062-gulleogayu-app-skeleton-story-flutter.md)(risk high, 앱 골격 4 Phase).
+- **사용자 결정 대기(061 Phase 0)**: A안 `apps/gulleogayu` Flutter(추천) vs 별도 저장소 / 표기 「내가봣슈」·「내가 봣슈!」 / 공유 1단계=기기 저장+공유 카드, 2단계=서버(066) / 원화 공급 방식 / factory 팀 `gulleogayu` 신설·`gulleogayu-check` recipe / 실행 경로(사용자 Mac `just build` vs 세션 내 3계층).
+- **환경 주의**: 이 클라우드 세션에는 `just`·`codex`·`agy`·`flutter`가 없어 factory 발사·Flutter 검증 불가. 059 선례(Windows)와 같은 세션 내 3계층은 가능하나 analyze/test는 사용자 Mac 필수.
+- **다음**: Phase 0 승인 → 두뇌가 팀 YAML·agent 문서·justfile recipe 추가(유지보수) → 062 발사(예산: claude lead 1 + member 6~8, codex 2, agy 1).
