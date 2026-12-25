@@ -321,8 +321,17 @@ void main() {
       await tester.ensureVisible(start);
       await tester.pump();
       await tester.tap(start);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
+      // The permission notice comes before anything can ask for location.
+      expect(find.byType(PermissionNotice), findsOneWidget);
+      expect(find.text('위치 (선택)'), findsOneWidget);
+      expect(find.byType(AppShell), findsNothing);
+      await tester.tap(find.text('확인'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(PermissionNotice), findsNothing);
       expect(find.byType(IntroScreen), findsNothing);
       expect(find.byType(AppShell), findsOneWidget);
       expect(prefs.getBool(IntroSeenNotifier.storageKey), isTrue);
