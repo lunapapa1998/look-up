@@ -1,0 +1,42 @@
+# pwa team declaration: process -> roles (adapter/model/guards) -> write domain allowlist.
+# Teams run in parallel must not have overlapping domains.
+# This team owns the rebuilt 〈위를 봐요〉 PWA (story + stargazing only) under apps/pwa.
+# Story manuscripts live in apps/pwa/story (same lane): story runs and app runs are
+# sequential, never parallel, so the single domain is intentional.
+
+name: pwa
+description: pwa team - write domains: apps/pwa (story manuscripts + PWA app)
+
+process: [scout, lead, validate, verify]
+
+# specs is shared; the pipeline scopes git operations to this run's spec file.
+domains:
+  - apps/pwa
+  - specs
+
+# fallbacks = rotation order when an adapter fails. `claude` is last so a machine
+# without codex/agy (e.g. a cloud session) can still complete a run.
+roles:
+  scout:
+    adapter: agy
+    prompt: factory/teams/prompts/scout.md
+    fallbacks: [codex, claude]
+  lead:
+    adapter: claude
+    model: sonnet
+    prompt: factory/teams/prompts/lead-app.md
+    appendix: .claude/agents/pwa-lead.md
+    allowedTools: Read,Grep,Glob,Edit(specs/**),Bash(just member-build:*),Bash(just check:*)
+  member:
+    adapter: claude
+    model: sonnet
+    prompt: .claude/agents/pwa-engineer.md
+    # light = copy/config edits, standard = implementation, strong = story manuscripts & architecture
+    modelProfiles:
+      claude:
+        light: haiku
+        standard: sonnet
+        strong: opus
+  verifier:
+    adapter: codex
+    fallbacks: [agy, claude]

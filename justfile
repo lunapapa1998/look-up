@@ -33,6 +33,11 @@ suitability-live:
 flutter-check:
     cd apps/flutter && flutter pub get && flutter analyze && flutter test
 
+# pwa lane: rebuilt 위를 봐요 PWA (apps/pwa). package.json must define `check`
+# (tsc --noEmit && eslint . && vitest run && vite build). Skipped by `check` until scaffolded.
+pwa-check:
+    cd apps/pwa && pnpm install --frozen-lockfile && pnpm run check
+
 # flutter lane: regenerate icon sources (tool/gen_icon_sources.dart) + Android/web launcher icons.
 flutter-icons:
     cd apps/flutter && dart run tool/gen_icon_sources.dart && dart run flutter_launcher_icons
@@ -91,4 +96,5 @@ check:
     ran=0
     if [ -f apps/backend/pyproject.toml ]; then just backend-check; ran=1; fi
     if [ -f apps/flutter/pubspec.yaml ]; then just flutter-check; ran=1; fi
+    if [ -f apps/pwa/package.json ]; then just pwa-check; ran=1; fi
     if [ "$ran" = 0 ]; then echo "check: no scaffolded lanes yet (nothing to validate)"; fi
