@@ -33,6 +33,10 @@ suitability-live:
 flutter-check:
     cd apps/flutter && flutter pub get && flutter analyze && flutter test
 
+# gulleogayu lane (굴러가유 앱): deps + static analysis + widget/unit tests. See specs/061, 062.
+gulleogayu-check:
+    cd apps/gulleogayu && flutter pub get && flutter analyze && flutter test
+
 # flutter lane: regenerate icon sources (tool/gen_icon_sources.dart) + Android/web launcher icons.
 flutter-icons:
     cd apps/flutter && dart run tool/gen_icon_sources.dart && dart run flutter_launcher_icons
@@ -91,4 +95,5 @@ check:
     ran=0
     if [ -f apps/backend/pyproject.toml ]; then just backend-check; ran=1; fi
     if [ -f apps/flutter/pubspec.yaml ]; then just flutter-check; ran=1; fi
+    if [ -f apps/gulleogayu/pubspec.yaml ]; then just gulleogayu-check; ran=1; fi
     if [ "$ran" = 0 ]; then echo "check: no scaffolded lanes yet (nothing to validate)"; fi

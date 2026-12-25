@@ -6,6 +6,7 @@
 
 - created: 2026-12-25
 - modified: 2026-12-25 brain
+- modified: 2026-12-25 brain — Phase 0 결정 기록(로컬 실행 확정, 나머지는 두뇌 기본값)
 - refs: README.md, docs/PRD-look-up.md, docs/design/README.md, specs/058-today-observation-journey-flutter.md, specs/059-brand-homepage.md, specs/062-gulleogayu-app-skeleton-story-flutter.md, CLAUDE.md, factory/brain.md
 - risk: medium
 - order: 061(설계·승인) → 062(앱 골격+스토리) → 063(내가봣슈 기록+깃발 비행) → 064(새 친구들 도감+여정) → 065(캐릭터 원화 교체) → 066(공유 서버, 선택)
@@ -141,12 +142,12 @@
 
 ### Phase 0: 사용자 결정 (이 spec의 유일한 단계)
 
-- [ ] A안(`apps/gulleogayu`, Flutter) / B안(별도 저장소) 선택
-- [ ] 표기 확정: 「내가봣슈」(고유명) / 「내가 봣슈!」(감탄)
-- [ ] 공유 1단계 = 기기 저장 + 공유 카드 이미지, 2단계 = 서버(066) 순서 승인
-- [ ] 캐릭터 원화 공급 방식(사용자 제공 / AI 생성 후 전달 / 플레이스홀더로 먼저 진행)
-- [ ] factory 팀 신설(7절)·`gulleogayu-check` recipe 승인
-- [ ] 실행 경로 선택: 사용자 Mac에서 `just build` / 세션 내 3계층(Mac 검증 필수)
+- [~] A안(`apps/gulleogayu`, Flutter) / B안(별도 저장소) 선택 — **A안 기본값으로 준비**(폴더·팀 YAML 생성). 사용자 이의 없으면 확정
+- [~] 표기 확정: 「내가봣슈」(고유명) / 「내가 봣슈!」(감탄) — 기본값으로 062에 적용, 이의 시 수정
+- [~] 공유 1단계 = 기기 저장 + 공유 카드 이미지, 2단계 = 서버(066) 순서 — 기본값
+- [~] 캐릭터 원화 공급 방식 — **플레이스홀더로 먼저 진행**(기본값), 원화는 065에서 교체
+- [x] factory 팀 신설(7절)·`gulleogayu-check` recipe — 2026-12-25 두뇌가 유지보수로 추가(`factory/teams/gulleogayu.yaml`, `.claude/agents/gulleogayu-{lead,engineer}.md`, justfile)
+- [x] 실행 경로 선택: **사용자 로컬(Mac)에서 `just build`** (2026-12-25 사용자 확정)
 
 **Phase validation**: 사용자 승인 기록 후 062 Phase 1 시작.
 
@@ -165,3 +166,5 @@ just check
 ## Amendments (post-build change history, append-only)
 
 - 2026-12-25: 신설(설계 문서). 사용자 요청 원문(세계관·내가봣슈·동화·낭만)과 참고 이미지 2장 반영.
+- 2026-12-25: 사용자가 "클라우드가 아니라 로컬에서 진행" 확정. 두뇌가 팀 YAML·에이전트 문서·`gulleogayu-check`·`apps/gulleogayu/README.md`를 추가하고 `check-teams` 통과 확인. 나머지 Phase 0 항목은 두뇌 기본값(A안·표기·공유 순서·플레이스홀더)으로 062에 반영했으며 사용자 이의 시 062 발사 전에 수정한다.
+- 2026-12-25: factory 결함 수정 — `factory/build.sh`가 `## 메타데이터` 제목만 인식해 영문 템플릿(`## Metadata`) 스펙의 risk가 전부 medium으로 떨어지던 문제. 두 제목 모두 인식하도록 고침(템플릿으로 포팅 필요). 062 DRY_RUN 결과 risk=high 확인.

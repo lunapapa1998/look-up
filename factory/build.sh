@@ -17,7 +17,7 @@ team="${2:-$here/teams/docs.yaml}"
 
 # 메타데이터 섹션의 마지막 `- risk:` 선언을 읽는다 (append-only — 나중 선언이 이긴다)
 # 티어 값은 첫 토큰만 — 템플릿 관례상 뒤에 `— 설명`이 붙는다 (예: `- risk: medium — 다중 파일`)
-risk="$(awk '/^## 메타데이터/{f=1;next} /^## /{f=0} f' "$spec" \
+risk="$(awk '/^## (메타데이터|Metadata)/{f=1;next} /^## /{f=0} f' "$spec" \
   | grep -E '^- risk:' | tail -1 | sed 's/^- risk:[[:space:]]*//' | awk '{print $1}' | tr -d '[:space:]' || true)"
 risk="${risk:-medium}"
 

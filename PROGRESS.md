@@ -240,3 +240,6 @@
 - **사용자 결정 대기(061 Phase 0)**: A안 `apps/gulleogayu` Flutter(추천) vs 별도 저장소 / 표기 「내가봣슈」·「내가 봣슈!」 / 공유 1단계=기기 저장+공유 카드, 2단계=서버(066) / 원화 공급 방식 / factory 팀 `gulleogayu` 신설·`gulleogayu-check` recipe / 실행 경로(사용자 Mac `just build` vs 세션 내 3계층).
 - **환경 주의**: 이 클라우드 세션에는 `just`·`codex`·`agy`·`flutter`가 없어 factory 발사·Flutter 검증 불가. 059 선례(Windows)와 같은 세션 내 3계층은 가능하나 analyze/test는 사용자 Mac 필수.
 - **다음**: Phase 0 승인 → 두뇌가 팀 YAML·agent 문서·justfile recipe 추가(유지보수) → 062 발사(예산: claude lead 1 + member 6~8, codex 2, agy 1).
+- **2026-12-25 로컬 실행 확정** → 두뇌 유지보수 완료: `factory/teams/gulleogayu.yaml`(domains `apps/gulleogayu`, `specs`), `.claude/agents/gulleogayu-lead.md`·`gulleogayu-engineer.md`, `apps/gulleogayu/README.md`(도메인 실존용), justfile `gulleogayu-check` + `check` 배선. `check-teams` OK(3 teams).
+- **factory 결함 수정**: `factory/build.sh`가 `## 메타데이터`만 인식 → `## Metadata`(영문 템플릿, 058 이후 전 스펙) risk가 silent medium. 두 제목 인식으로 수정, 062 DRY_RUN risk=high 확인. **템플릿(`~/dev/factory-template`)으로 포팅 필요.**
+- **로컬 발사 명령**(Phase 0 기본값에 이의 없을 때): `git pull origin claude/laughing-hopper-bpkebp` → `just check-teams` → `nohup just build specs/062-gulleogayu-app-skeleton-story-flutter.md factory/teams/gulleogayu.yaml > factory/logs/brain-run.out 2>&1 &`. 예산: claude lead 1 + member 6~8, codex 2(이중 검증, VERIFIER2=agy), agy 1.
