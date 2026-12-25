@@ -41,8 +41,8 @@ from app.trips import build_trip  # noqa: E402
 KST = timezone(timedelta(hours=9))
 # How long an older good file may stand in when a source fails this run.
 # Places, courses and species change slowly, so a run reuses files younger than
-# this. Together with the 3-hourly schedule it keeps every service far below the
-# 1,000 calls a day of a development key. Pushes and manual runs set
+# this. With the hourly schedule each service then stays under about 500 of the
+# 1,000 calls a day a development key allows. Pushes and manual runs set
 # SNAPSHOT_FORCE=true to fetch everything.
 PLACES_REFRESH = timedelta(hours=20)
 MAX_AGE = {"conditions": timedelta(hours=6), "places": timedelta(days=7)}
@@ -154,7 +154,8 @@ def look_up_star_spots() -> dict[str, list[dict]]:
     """Official TourAPI name/address/coordinates, to check regions/registry.py."""
     trails = config.get_trails_config()
     found: dict[str, list[dict]] = {}
-    if not trails.service_key:
+    # Only needed after a code change, so scheduled runs skip these calls.
+    if not trails.service_key or os.getenv("SNAPSHOT_FORCE") != "true":
         return found
     with httpx.Client(timeout=15) as client:
         for keyword in (

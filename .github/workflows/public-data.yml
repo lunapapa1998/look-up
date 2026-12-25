@@ -5,7 +5,8 @@ name: public-data
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    # GitHub은 예약을 자주 늦추거나 건너뛰므로 필요한 것보다 촘촘히 잡는다.
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main, "claude/store-release-prep"]
