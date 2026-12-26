@@ -1,41 +1,90 @@
-# 공공데이터 API를 정해진 시각에 호출해 앱이 읽을 JSON을 public-data 브랜치에 올린다.
+# 공공데이터 API를 1시간마다 호출해 앱이 읽을 JSON을 public-data 브랜치에 올린다.
+# 한 번 갱신하면 다음 실행을 직접 부르고, 다음 실행은 1시간 가까이 기다렸다가 시작한다.
 # 필요한 Secrets: DATA_GO_KR_SERVICE_KEY
 # 선택: KTO_SERVICE_KEY(공모전에 등록한 키. 있으면 관광공사 API는 이 키로 호출)
+# 필요한 Environment: hourly (Wait timer 55분). 기다리는 동안 GitHub 서버를 쓰지 않는다.
 name: public-data
 
 on:
   schedule:
-    # GitHub은 예약을 자주 늦추거나 건너뛴다. 실행 중에 온 예약은 대기했다가
-    # 지금 실행이 끝나면 바로 이어받으므로 촘촘히 잡는다.
+    # 이어지던 실행이 끊겼을 때를 위한 예약. GitHub이 자주 늦추거나 건너뛰므로
+    # 이것만으로는 1시간마다 갱신되지 않는다.
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      after:
+        description: 앞 실행이 끝난 시각(자동으로 채워짐, 직접 실행할 때는 비워 둔다)
+        type: string
+        default: ""
   push:
     branches: [main]
     paths: ["apps/backend/**", ".github/workflows/public-data.yml"]
 
 permissions:
   contents: write
+  actions: write # 다음 실행을 부를 때 필요하다
 
 concurrency:
   group: public-data
-  # 코드 변경과 수동 실행은 바로 교체하고, 예약 실행은 차례를 기다린다.
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  # 코드 변경과 수동 실행은 바로 교체하고, 예약과 이어받는 실행은 차례를 기다린다.
+  cancel-in-progress: ${{ github.event_name != 'schedule' && !inputs.after }}
 
 jobs:
-  snapshot:
+  wait:
+    if: ${{ inputs.after }}
     runs-on: ubuntu-latest
-    # 1시간 간격 6회. GitHub의 작업당 한도는 6시간이다.
-    timeout-minutes: 355
+    timeout-minutes: 5
+    environment:
+      name: hourly
+      deployment: false
+    steps:
+      - name: Check that the wait timer worked
+        env:
+          AFTER: ${{ inputs.after }}
+        run: |
+          # 대기 설정이 지워지면 쉬지 않고 서로를 부르게 되므로 여기서 멈춘다.
+          if (( $(date +%s) - AFTER < 2400 )); then
+            echo "::error::hourly 환경에 Wait timer 55분이 설정돼 있지 않습니다"
+            exit 1
+          fi
+
+  snapshot:
+    needs: wait
+    if: ${{ !cancelled() && needs.wait.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
     env:
       TZ: Asia/Seoul
-      SNAPSHOT_FORCE: ${{ github.event_name != 'schedule' }}
+      SNAPSHOT_FORCE: ${{ github.event_name != 'schedule' && !inputs.after }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: Refresh public data every hour
+      - name: Check the age of the published data
+        id: data
+        run: |
+          # 이어지는 실행이 둘로 늘어나면, 방금 갱신된 것을 본 쪽이 멈춘다.
+          git fetch -q --depth 1 origin public-data
+          age=$(( $(date +%s) - $(git log -1 --format=%ct FETCH_HEAD) ))
+          echo "마지막 갱신: $((age / 60))분 전"
+          if [[ $SNAPSHOT_FORCE == false ]] && (( age < 2400 )); then
+            echo "fresh=true" >>"$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.data.outputs.fresh != 'true' }}
+        uses: astral-sh/setup-uv@v6
+      - name: Refresh public data
+        id: refresh
+        if: ${{ steps.data.outputs.fresh != 'true' }}
         env:
+          ROUNDS: 1
           DATA_GO_KR_SERVICE_KEY: ${{ secrets.DATA_GO_KR_SERVICE_KEY }}
           KTO_SERVICE_KEY: ${{ secrets.KTO_SERVICE_KEY }}
         run: >-
           apps/backend/scripts/refresh_loop.sh
           "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+      - name: Start the next run
+        # 갱신이 실패해도 다음 차례는 이어간다. 심사(2027-02-26)가 끝나면 멈춘다.
+        if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), steps.refresh.outcome) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (( $(date +%Y%m%d) >= 20270301 )); then exit 0; fi
+          gh workflow run public-data.yml --repo "$GITHUB_REPOSITORY" --ref main -f after="$(date +%s)"
