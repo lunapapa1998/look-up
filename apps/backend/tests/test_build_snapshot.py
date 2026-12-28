@@ -165,3 +165,56 @@ def test_last_complete_score_stands_in_when_a_source_fails(
     assert {key: saved[key] for key in expected} == expected
     if expected["from"] == "old":  # the age keeps counting from the real score
         assert snapshot.files[name] == written_at
+
+
+_COURSE = {"crsIdx": "A", "gpxUrl": "https://gpx/a", "start": {"lat": 1, "lng": 2},
+           "end": {"lat": 3, "lng": 4}}
+
+
+@pytest.mark.parametrize(
+    ("answer", "courses", "stays"),
+    [
+        # The route file server was down: the API says "no courses".
+        ({"degraded": False, "courses": [], "stays": [{"name": "new"}]}, [_COURSE], "new"),
+        # The course API itself was down.
+        ({"degraded": True, "courses": []}, [_COURSE], "old"),
+        (None, [_COURSE], "old"),
+        ({"degraded": False, "courses": [{"crsIdx": "B"}], "stays": []}, [{"crsIdx": "B"}], "old"),
+    ],
+)
+def test_failed_lookups_do_not_remove_courses_or_places(
+    tmp_path, monkeypatch, answer, courses, stays
+) -> None:
+    region = build_snapshot.registry.REGIONS[0]
+    name = f"regions/{region.id}/trails.json"
+    snapshot = build_snapshot.Snapshot(tmp_path)
+    snapshot.save(name, {"courses": [_COURSE], "stays": [{"name": "old"}]}, True, "places")
+    snapshot.previous, snapshot.files = snapshot.files, {}
+    monkeypatch.setattr(snapshot, "get", lambda path, **params: answer)
+
+    returned = snapshot.get_trails(region)
+
+    saved = json.loads((tmp_path / name).read_text("utf-8"))
+    assert saved == returned
+    assert saved["courses"] == courses
+    assert saved["stays"][0]["name"] == stays
+    assert name in snapshot.files
+
+
+def test_known_routes_do_not_need_the_route_file_server(tmp_path, monkeypatch) -> None:
+    region = build_snapshot.registry.REGIONS[0]
+    snapshot = build_snapshot.Snapshot(tmp_path)
+    snapshot.save(f"regions/{region.id}/trails.json", {"courses": [_COURSE]}, True, "places")
+
+    def down(*args, **kwargs):
+        raise httpx.ConnectTimeout("down")
+
+    monkeypatch.setattr(httpx, "get", down)
+    monkeypatch.setattr("app.trails.durunubi.fetch_gpx_endpoints", lambda url: None)
+    service = build_snapshot.get_trails_service()
+    monkeypatch.setattr(service, "fetch_gpx_endpoints", None)
+
+    snapshot.remember_routes()
+
+    assert service.fetch_gpx_endpoints("https://gpx/a") == (_COURSE["start"], _COURSE["end"])
+    assert service.fetch_gpx_endpoints("https://gpx/new") is None

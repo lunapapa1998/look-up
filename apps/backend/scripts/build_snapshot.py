@@ -36,6 +36,7 @@ from app.suitability.providers.weather import (  # noqa: E402
 )
 from app.suitability.providers.light_pollution import LightPollutionProvider  # noqa: E402
 from app.suitability.service import get_suitability_service  # noqa: E402
+from app.trails.service import get_trails_service  # noqa: E402
 from app.trips import build_trip  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
@@ -277,6 +278,50 @@ class Snapshot:
         self.files[name] = written_at
         return json.loads((self.out / name).read_text("utf-8"))
 
+    def published(self, name: str) -> dict:
+        """What the app shows now, however old it is."""
+        target = self.out / name
+        return json.loads(target.read_text("utf-8")) if target.exists() else {}
+
+    def remember_routes(self) -> None:
+        """Take start and end points of known courses from the published files.
+
+        They come from a route file on another server than the API. When that
+        server does not answer, every course would disappear.
+        """
+        known = {
+            course["gpxUrl"]: (course["start"], course["end"])
+            for region in registry.REGIONS
+            for course in self.published(f"regions/{region.id}/trails.json").get("courses", [])
+        }
+        service = get_trails_service()
+        fetch = type(service)().fetch_gpx_endpoints
+        service.fetch_gpx_endpoints = lambda url: known.get(url) or fetch(url)
+        for url in list(known)[:1]:
+            try:
+                state = f"HTTP {httpx.get(url, timeout=10).status_code}"
+            except httpx.HTTPError as exc:
+                state = type(exc).__name__
+            print(f"두루누비 경로 파일 서버: {state}", flush=True)
+
+    def get_trails(self, region) -> dict | None:
+        """Courses and places near a region; empty lists keep what was there.
+
+        A failed lookup looks the same as "nothing found" in this response.
+        """
+        name = f"regions/{region.id}/trails.json"
+        before = self.published(name)
+        trails = self.get(
+            "/api/trails", region=region.id, lat=region.center_lat, lng=region.center_lng
+        )
+        if not trails or trails["degraded"]:
+            self.save(name, None, False, "places")
+            return before if name in self.files else trails
+        for key in ("courses", "attractions", "heritageEats", "stays"):
+            trails[key] = trails.get(key) or before.get(key, [])
+        self.save(name, trails, True, "places")
+        return trails
+
     def refresh_scores(self, name: str, trails: dict) -> None:
         """Reused courses still get today's score for the featured one."""
         if not trails["courses"]:
@@ -342,6 +387,7 @@ class Snapshot:
         regions = self.get("/api/regions", lat=center.center_lat, lng=center.center_lng)
         self.save("regions.json", regions, regions is not None, "places")
         place_names = PlaceNames(self.out / "place-names.json")
+        self.remember_routes()
         courses: set[str] = set()
         species: dict[str, dict] = {}
         trips: list[dict] = []
@@ -362,8 +408,7 @@ class Snapshot:
             if trails:
                 self.refresh_scores(name, trails)
             else:
-                trails = self.get("/api/trails", region=region.id, **at)
-                self.save(name, trails, bool(trails) and not trails["degraded"], "places")
+                trails = self.get_trails(region)
             name = f"{base}/observation-map.json"
             spots = self.reuse(name)
             if not spots:
@@ -388,6 +433,8 @@ class Snapshot:
             if self.reuse(name):
                 continue
             data = self.get("/api/trails/detail", crsIdx=crs_idx)
+            if data and not data["elevationProfile"]:
+                data["elevationProfile"] = self.published(name).get("elevationProfile", [])
             self.save(name, data, bool(data) and not data.get("degraded"), "places")
         for sci, bird in sorted(species.items()):
             name = f"species/{slug(sci)}.json"
