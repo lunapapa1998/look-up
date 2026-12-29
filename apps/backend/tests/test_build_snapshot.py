@@ -218,3 +218,48 @@ def test_known_routes_do_not_need_the_route_file_server(tmp_path, monkeypatch) -
 
     assert service.fetch_gpx_endpoints("https://gpx/a") == (_COURSE["start"], _COURSE["end"])
     assert service.fetch_gpx_endpoints("https://gpx/new") is None
+
+
+_DATA_GO_KR = ("두루누비", "국문 관광정보", "천문연 출몰시각", "기상청 초단기예보")
+
+
+@pytest.mark.parametrize(
+    ("states", "blocked"),
+    [
+        (["ConnectTimeout"] * 4, True),
+        (["ConnectTimeout", "ConnectError", "ConnectTimeout", "ConnectError"], True),
+        (["ConnectTimeout"] * 3 + ["ok"], False),
+        (["ReadTimeout"] * 4, False),
+        (["HTTP 503"] * 4, False),
+    ],
+)
+def test_only_a_machine_without_any_connection_is_blocked(states, blocked) -> None:
+    sources = dict(zip(_DATA_GO_KR, states, strict=True))
+    sources |= {"GBIF 새 관찰 기록": "ok", "위키백과": "ok"}
+    assert build_snapshot.is_blocked(sources) is blocked
+
+
+@pytest.mark.parametrize("may_retry", ["true", "false"])
+def test_blocked_machine_gives_up_early_only_while_it_may_retry(
+    tmp_path, monkeypatch, may_retry
+) -> None:
+    probes = []
+
+    def probe() -> dict:
+        probes.append(1)
+        return {name: "ConnectTimeout" for name in _DATA_GO_KR}
+
+    monkeypatch.setattr(build_snapshot, "probe_sources", probe)
+    monkeypatch.setattr(build_snapshot, "reuse_identical_requests", lambda: None)
+    monkeypatch.setattr(build_snapshot.Snapshot, "build", lambda self: None)
+    monkeypatch.setattr(build_snapshot, "look_up_star_spots", dict)
+    monkeypatch.setattr(build_snapshot.logging, "disable", lambda level: None)
+    monkeypatch.setenv("KTO_SERVICE_KEY", "contest")
+    monkeypatch.setenv("SNAPSHOT_MAY_RETRY", may_retry)
+    monkeypatch.setattr("sys.argv", ["build_snapshot.py", str(tmp_path)])
+
+    code = build_snapshot.main()
+
+    assert len(probes) == 1  # another key does not help a blocked machine
+    assert (code == build_snapshot.BLOCKED) is (may_retry == "true")
+    assert (tmp_path / "meta.json").exists() is (may_retry == "false")

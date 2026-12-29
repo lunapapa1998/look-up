@@ -40,6 +40,10 @@ for ((round = 1; round <= rounds; round++)); do
   echo "== $(date +'%m-%d %H:%M') ${round}/${rounds}회차"
   refresh
   status=$?
+  if ((status == 75)); then # build_snapshot.py: this machine is blocked
+    echo "blocked=true" >>"${GITHUB_OUTPUT:-/dev/null}"
+    exit 0
+  fi
   if ((status != 0)); then echo "::warning::${round}회차 실패, 직전 데이터를 유지합니다"; fi
   export SNAPSHOT_FORCE=false # only the first round may fetch everything
 done

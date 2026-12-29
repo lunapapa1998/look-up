@@ -55,6 +55,22 @@ MAX_AGE = {
 
 
 KTO_SOURCES = ("두루누비", "국문 관광정보")
+OTHER_SOURCES = ("GBIF 새 관찰 기록", "위키백과")
+# Exit code: data.go.kr cannot be reached from this machine, try another one.
+BLOCKED = 75
+
+
+def is_blocked(sources: dict[str, str]) -> bool:
+    """Whether no data.go.kr service accepts a connection.
+
+    Some GitHub machines never get through while the next one does at once, so
+    waiting on the same machine does not help.
+    """
+    return all(
+        state in ("ConnectTimeout", "ConnectError")
+        for name, state in sources.items()
+        if name not in OTHER_SOURCES
+    )
 
 
 def secret_forms() -> set[str]:
@@ -468,7 +484,15 @@ def main() -> int:
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     sources = probe_sources()
-    if os.getenv("KTO_SERVICE_KEY") and any(sources[name] != "ok" for name in KTO_SOURCES):
+    blocked = is_blocked(sources)
+    if blocked and os.getenv("SNAPSHOT_MAY_RETRY") == "true":
+        print("공공데이터 서버에 접속할 수 없는 컴퓨터, 다른 컴퓨터에서 다시 시도", flush=True)
+        return BLOCKED
+    if (
+        os.getenv("KTO_SERVICE_KEY")
+        and not blocked
+        and any(sources[name] != "ok" for name in KTO_SOURCES)
+    ):
         # Never let a dead contest key take the courses and places down.
         print("KTO_SERVICE_KEY 사용 불가, 기본 키로 전환:",
               {name: sources[name] for name in KTO_SOURCES}, flush=True)

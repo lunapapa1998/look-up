@@ -16,6 +16,10 @@ on:
         description: 앞 실행이 끝난 시각(자동으로 채워짐, 직접 실행할 때는 비워 둔다)
         type: string
         default: ""
+      retry:
+        description: 접속이 막혀 다른 컴퓨터로 다시 시도한 횟수(자동으로 채워짐)
+        type: string
+        default: ""
   push:
     branches: [main]
     paths: ["apps/backend/**", ".github/workflows/public-data.yml"]
@@ -27,7 +31,7 @@ permissions:
 concurrency:
   group: public-data
   # 코드 변경과 수동 실행은 바로 교체하고, 예약과 이어받는 실행은 차례를 기다린다.
-  cancel-in-progress: ${{ github.event_name != 'schedule' && !inputs.after }}
+  cancel-in-progress: ${{ !(github.event_name == 'schedule' || inputs.after || inputs.retry) }}
 
 jobs:
   wait:
@@ -55,7 +59,10 @@ jobs:
     timeout-minutes: 55
     env:
       TZ: Asia/Seoul
-      SNAPSHOT_FORCE: ${{ github.event_name != 'schedule' && !inputs.after }}
+      SNAPSHOT_FORCE: ${{ !(github.event_name == 'schedule' || inputs.after || inputs.retry) }}
+      # 5번까지 다시 시도하고, 그래도 막히면 이전 데이터를 유지한 채 다음 차례를 기다린다.
+      SNAPSHOT_MAY_RETRY: ${{ inputs.retry < 5 }}
+      RETRY: ${{ inputs.retry }}
     steps:
       - uses: actions/checkout@v4
       - name: Check the age of the published data
@@ -65,7 +72,7 @@ jobs:
           git fetch -q --depth 1 origin public-data
           age=$(( $(date +%s) - $(git log -1 --format=%ct FETCH_HEAD) ))
           echo "마지막 갱신: $((age / 60))분 전"
-          if [[ $SNAPSHOT_FORCE == false ]] && (( age < 2400 )); then
+          if [[ $SNAPSHOT_FORCE == false && -z $RETRY ]] && (( age < 2400 )); then
             echo "fresh=true" >>"$GITHUB_OUTPUT"
           fi
       - if: ${{ steps.data.outputs.fresh != 'true' }}
@@ -85,6 +92,11 @@ jobs:
         if: ${{ !cancelled() && contains(fromJSON('["success", "failure"]'), steps.refresh.outcome) }}
         env:
           GH_TOKEN: ${{ github.token }}
+          BLOCKED: ${{ steps.refresh.outputs.blocked }}
         run: |
           if (( $(date +%Y%m%d) >= 20270301 )); then exit 0; fi
-          gh workflow run public-data.yml --repo "$GITHUB_REPOSITORY" --ref main -f after="$(date +%s)"
+          next=(-f after="$(date +%s)")
+          # 접속이 막힌 컴퓨터였다면 기다리지 않고 다른 컴퓨터에서 바로 다시 한다.
+          if [[ $BLOCKED == true ]]; then next=(-f retry="$((RETRY + 1))"); fi
+          echo "다음 실행: ${next[*]}"
+          gh workflow run public-data.yml --repo "$GITHUB_REPOSITORY" --ref main "${next[@]}"
